@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Tic-Tac-Toe</title>
+    <meta name="description" content="Play tic-tac-toe against the CPU at three difficulty levels." />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="app">
+      <h1 class="title">Tic-Tac-Toe</h1>
+      <p class="tagline">You are <span class="mark mark--x">X</span>. The CPU plays <span class="mark mark--o">O</span>. X moves first.</p>
+
+      <section class="controls" aria-label="Game settings">
+        <label class="controls__label" for="difficulty">Difficulty</label>
+        <select id="difficulty" name="difficulty">
+          <option value="0">Easy</option>
+          <option value="1" selected>Medium</option>
+          <option value="2">Hard</option>
+        </select>
+        <button id="new-game" type="button">New game</button>
+      </section>
+
+      <p id="status" class="status" role="status" aria-live="polite">Your turn</p>
+
+      <div id="board" class="board" role="group" aria-label="Tic-tac-toe board">
+        <button class="cell" type="button" data-index="0" aria-label="Row 1, column 1, empty"></button>
+        <button class="cell" type="button" data-index="1" aria-label="Row 1, column 2, empty"></button>
+        <button class="cell" type="button" data-index="2" aria-label="Row 1, column 3, empty"></button>
+        <button class="cell" type="button" data-index="3" aria-label="Row 2, column 1, empty"></button>
+        <button class="cell" type="button" data-index="4" aria-label="Row 2, column 2, empty"></button>
+        <button class="cell" type="button" data-index="5" aria-label="Row 2, column 3, empty"></button>
+        <button class="cell" type="button" data-index="6" aria-label="Row 3, column 1, empty"></button>
+        <button class="cell" type="button" data-index="7" aria-label="Row 3, column 2, empty"></button>
+        <button class="cell" type="button" data-index="8" aria-label="Row 3, column 3, empty"></button>
+      </div>
+
+      <section class="scores" aria-label="Session scores">
+        <h2 class="scores__heading">Scores</h2>
+        <dl class="scores__list">
+          <div class="score score--win">
+            <dt>Wins</dt>
+            <dd id="score-wins">0</dd>
+          </div>
+          <div class="score score--loss">
+            <dt>Losses</dt>
+            <dd id="score-losses">0</dd>
+          </div>
+          <div class="score score--draw">
+            <dt>Draws</dt>
+            <dd id="score-draws">0</dd>
+          </div>
+        </dl>
+      </section>
+    </main>
+
+    <script type="module" src="main.js"></script>
+  </body>
+</html>
