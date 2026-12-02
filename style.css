@@ -1,0 +1,280 @@
+/* Tic-Tac-Toe — page styles. No build step, no framework. */
+
+:root {
+  --bg: #0f172a;
+  --panel: #1e293b;
+  --panel-soft: #24344d;
+  --border: #334155;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --x-color: #f87171;
+  --o-color: #38bdf8;
+  --win: #22c55e;
+  --accent: #6366f1;
+  --radius: 12px;
+  --board-size: min(88vw, 26rem);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  min-height: 100vh;
+  background: radial-gradient(circle at 50% 0%, #172033 0%, var(--bg) 60%);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  line-height: 1.4;
+  display: flex;
+  justify-content: center;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.app {
+  width: 100%;
+  max-width: 30rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.1rem;
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(1.7rem, 8vw, 2.4rem);
+  letter-spacing: 0.02em;
+}
+
+.tagline {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+.mark--x {
+  color: var(--x-color);
+}
+
+.mark--o {
+  color: var(--o-color);
+}
+
+/* ------------------------------------------------------------------ *
+ * Controls
+ * ------------------------------------------------------------------ */
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+}
+
+.controls__label {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+select,
+#new-game {
+  font: inherit;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.5rem 0.75rem;
+  cursor: pointer;
+}
+
+select:focus-visible,
+#new-game:focus-visible,
+.cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#new-game {
+  background: var(--accent);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+#new-game:hover {
+  filter: brightness(1.1);
+}
+
+#new-game:active {
+  filter: brightness(0.95);
+}
+
+/* ------------------------------------------------------------------ *
+ * Status
+ * ------------------------------------------------------------------ */
+
+.status {
+  margin: 0;
+  min-height: 1.5em;
+  font-size: 1.1rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.status--win {
+  color: var(--win);
+}
+
+.status--loss {
+  color: var(--x-color);
+}
+
+.status--draw {
+  color: var(--muted);
+}
+
+/* ------------------------------------------------------------------ *
+ * Board
+ * ------------------------------------------------------------------ */
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  width: var(--board-size);
+  padding: 0.5rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.cell {
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font: inherit;
+  font-size: clamp(1.9rem, 13vw, 4rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text);
+  background: var(--panel-soft);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+
+/* Hover only on cells that can still be played. */
+.cell:not(:disabled):hover {
+  background: #2f4260;
+}
+
+.cell:not(:disabled):active {
+  transform: scale(0.97);
+}
+
+.cell:disabled {
+  cursor: default;
+}
+
+.cell--x {
+  color: var(--x-color);
+}
+
+.cell--o {
+  color: var(--o-color);
+}
+
+.cell--winning {
+  background: rgba(34, 197, 94, 0.22);
+  border-color: var(--win);
+  box-shadow: inset 0 0 0 2px var(--win);
+}
+
+/* ------------------------------------------------------------------ *
+ * Scores
+ * ------------------------------------------------------------------ */
+
+.scores {
+  width: 100%;
+}
+
+.scores__heading {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  text-align: center;
+}
+
+.scores__list {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.score {
+  margin: 0;
+  padding: 0.6rem 0.4rem;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  text-align: center;
+}
+
+.score dt {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.score dd {
+  margin: 0.15rem 0 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.score--win dd {
+  color: var(--win);
+}
+
+.score--loss dd {
+  color: var(--x-color);
+}
+
+/* ------------------------------------------------------------------ *
+ * Small screens & preferences
+ * ------------------------------------------------------------------ */
+
+@media (max-width: 340px) {
+  body {
+    padding: 1rem 0.5rem 2rem;
+  }
+
+  .board {
+    gap: 0.35rem;
+    padding: 0.35rem;
+  }
+
+  .score dd {
+    font-size: 1.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
