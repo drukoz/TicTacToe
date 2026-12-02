@@ -1,0 +1,13 @@
+{
+  "name": "tictactoe",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Tic-tac-toe game logic and CPU AI (pure ES module)",
+  "exports": {
+    ".": "./game.js"
+  },
+  "scripts": {
+    "test": "node --test tests/game.test.js"
+  }
+}
