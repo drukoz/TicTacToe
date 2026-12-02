@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tic-Tac-Toe</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="app">
+    <h1>Tic-Tac-Toe</h1>
+
+    <section class="controls" aria-label="Game controls">
+      <div class="control-group" role="group" aria-label="Board size">
+        <button type="button" id="mode-3" class="seg" aria-pressed="true">3x3</button>
+        <button type="button" id="mode-5" class="seg" aria-pressed="false">5x5</button>
+      </div>
+
+      <div class="control-group" role="group" aria-label="Who starts">
+        <span class="group-label" id="starter-label">Who starts:</span>
+        <button type="button" id="start-human" class="seg" aria-pressed="true" aria-describedby="starter-label">You</button>
+        <button type="button" id="start-cpu" class="seg" aria-pressed="false" aria-describedby="starter-label">CPU</button>
+      </div>
+
+      <button type="button" id="new-game" class="primary">New game</button>
+    </section>
+
+    <p id="status" class="status" role="status" aria-live="polite">Your turn (X)</p>
+
+    <div id="board" class="board" role="group" aria-label="Tic-tac-toe board"></div>
+
+    <p id="rule" class="rule">3 in a row wins</p>
+
+    <p id="score" class="score" aria-live="polite">
+      Score &mdash; Wins: <span id="score-wins">0</span>
+      &middot; Losses: <span id="score-losses">0</span>
+      &middot; Draws: <span id="score-draws">0</span>
+    </p>
+  </main>
+
+  <script type="module" src="src/ui.js"></script>
+</body>
+</html>
