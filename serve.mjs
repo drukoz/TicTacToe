@@ -1,5 +1,5 @@
 /**
- * Zero-dependency static file server for the Snake page.
+ * Zero-dependency static file server for the Crossword page.
  *
  * ES modules cannot be imported over file://, so the folder has to be served
  * over HTTP. `npm start` runs this; `python3 -m http.server 8000` works too.
@@ -72,7 +72,7 @@ export const server = createServer(async (request, response) => {
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   server.listen(PORT, HOST, () => {
     const { port } = server.address();
-    console.log(`Snake served from ${ROOT}`);
+    console.log(`Crossword served from ${ROOT}`);
     console.log(`Open http://localhost:${port}`);
   });
 }
