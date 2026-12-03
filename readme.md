@@ -1,24 +1,38 @@
-# Snake
+# Crossword Generator
 
-A tiny Snake game that runs in the browser: steer the snake around a 20 × 20
-board, eat the food to grow and score, and stay clear of the walls and of your
-own tail. The game rules live in [snake.js](snake.js) as a pure, DOM-free ES
-module; [main.js](main.js) only draws the board on a `<canvas>` and wires up the
-controls, and [style.css](style.css) keeps the layout centred and responsive.
+A tiny crossword generator that runs in the browser: enter a list of words with
+clues, choose a grid size, generate a crossword, type answers, and check the
+grid. The crossword rules live in [crossword.js](crossword.js) as a pure,
+DOM-free ES module; [view.js](view.js) renders the grid and clues as HTML
+strings; [main.js](main.js) wires the page controls to those modules; and
+[style.css](style.css) keeps the layout centred and responsive.
+
+## Word format
+
+Each non-empty line in the **Words** textarea is one entry:
+
+```text
+ANSWER: clue text
+```
+
+The part before the first `:` is the answer; the part after it is the clue.
+Answers are upper-cased, accents are reduced to plain letters, and non-letter
+characters are removed. At least two valid entries are needed to make a puzzle.
 
 ## Controls
 
-| Action | Keyboard | On screen |
-| --- | --- | --- |
-| Steer | Arrow keys or `W` / `A` / `S` / `D` | The ▲ ◀ ▼ ▶ d-pad buttons |
-| Start / restart | `Space` or `Enter` (when not playing) | **Start** button |
-| Pause / resume | `Space` (while playing) | — |
-| Speed | — | **Speed** selector: Slow (180 ms), Normal (120 ms), Fast (80 ms) |
+| Control | What it does |
+| --- | --- |
+| **Words** textarea | One crossword entry per line, using `answer: clue` |
+| **Size** | Grid size: 11 Small, 15 Medium, or 21 Large |
+| **Generate** | Builds a new crossword from the current word list |
+| **Check** | Grades the typed letters and colour-codes the grid |
+| **Reveal** | Fills every playable cell with the solution letter |
+| **Clear** | Empties all answer cells and removes check marks |
 
-Reversing straight back into yourself (a 180° turn) is ignored. Your best score
-is kept in `localStorage` under the key `snake.best` and survives a reload. The
-game pauses automatically when the tab is hidden. Filling the whole board wins
-the game.
+Type a letter in a grid cell to fill it and move to the next cell. Click a cell
+to select it; click the same cell again to switch between Across and Down. Arrow
+keys move between cells, and Backspace on an empty cell moves backward.
 
 ## Run it locally
 
@@ -33,7 +47,8 @@ npx serve .                   # any other static server works too
 node serve.mjs 3000           # another port
 ```
 
-Then open <http://localhost:8000> and press **Space** (or click **Start**).
+Then open <http://localhost:8000>, edit the word list if you like, and press
+**Generate**.
 
 ## Run the tests
 
@@ -41,10 +56,11 @@ Then open <http://localhost:8000> and press **Space** (or click **Start**).
 npm test                      # runs node --test tests/*.test.js
 ```
 
-- `tests/snake.test.js` — the rules module: movement, food, collisions, winning
-- `tests/page.test.js` — the page: markup contract (ids, d-pad, speed options,
-  messages, stylesheet) plus the behaviour of `main.js` driven through a small
-  DOM stub (`tests/dom-stub.js`): start, steering, pause, eating, best score
+- `tests/crossword.test.js` — the rules module: parsing, generation, checking
+- `tests/view.test.js` — the pure HTML renderer: grid, clues, escaping
+- `tests/page.test.js` — the page: markup contract (ids, size options,
+  stylesheet, file:// warning, readme, package, naming) plus the behaviour of
+  `main.js` driven through a small DOM stub (`tests/dom-stub.js`)
 - `tests/serve.test.js` — `serve.mjs` answers over HTTP with the MIME types the
   browser needs for ES modules, and refuses paths outside the project folder
 
@@ -52,22 +68,27 @@ No dependencies: Node's built-in test runner and a hand-written DOM stub.
 
 ## Debug hook
 
-`window.snake` in the browser console exposes the live state and the controls,
+`window.crossword` in the browser console exposes the live puzzle and controls,
 which is handy when inspecting the page (and is what `tests/page.test.js` uses):
 
 ```js
-window.snake.state;      // { snake, food, score, direction, status, ... }
-window.snake.start();    // start a new game
-window.snake.turn(0);    // queue a turn (Direction.UP)
-window.snake.togglePause();
-window.snake.speeds;     // [180, 120, 80]
+window.crossword.puzzle;        // width, height, grid, numbers, placements, unplaced
+window.crossword.letters;       // player letters, same shape as the grid
+window.crossword.marks;         // check marks from the last Check
+window.crossword.generate('ONE: One\nTWO: Two');
+window.crossword.setLetter(3, 2, 'A');
+window.crossword.check();
+window.crossword.reveal();
+window.crossword.clear();
 ```
 
 ## Files
 
-- `index.html` — page shell: canvas, score/best, status overlay, start, speed, d-pad
+- `index.html` — page shell: word list, size, buttons, status, grid, clues
 - `serve.mjs` — zero-dependency static server used by `npm start`
 - `style.css` — responsive layout (usable from 320 px wide up to desktop)
-- `main.js` — the game loop, rendering, keyboard/touch input, best score
-- `snake.js` — game rules (`createGame`, `changeDirection`, `step`, `Direction`, `Status`)
-- `tests/` — unit tests for the rules and for the page
+- `main.js` — browser wiring: events, status, rendering, `window.crossword`
+- `crossword.js` — crossword rules (`Direction`, `Mark`, `parseWordList`,
+  `generateCrossword`, `checkLetters`)
+- `view.js` — pure renderer (`renderGrid`, `renderClues`, `escapeHtml`)
+- `tests/` — unit tests for the rules, renderer, page, and server
