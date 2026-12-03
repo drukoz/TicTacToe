@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <title>Snake</title>
+    <title>Crossword Generator</title>
     <link rel="stylesheet" href="style.css" />
     <script>
       // ES modules cannot be imported over file://, which would leave a blank,
@@ -16,63 +16,68 @@
           status.dataset.status = 'needs-http';
           status.classList.remove('is-hidden');
           status.textContent =
-            'Snake must be served over HTTP. Run: python3 -m http.server 8000 ' +
-            '(or npm start), then open http://localhost:8000';
+            'The Crossword page must be served over HTTP. Run: ' +
+            'python3 -m http.server 8000 (or npm start), ' +
+            'then open http://localhost:8000';
         });
       }
     </script>
   </head>
   <body>
-    <main class="game">
-      <h1 class="title">Snake</h1>
+    <main class="page">
+      <h1 class="title">Crossword Generator</h1>
 
-      <section class="hud" aria-label="Score board">
-        <p class="stat">
-          <span class="stat-label">Score</span>
-          <span class="stat-value" id="score">0</span>
-        </p>
-        <p class="stat">
-          <span class="stat-label">Best</span>
-          <span class="stat-value" id="best">0</span>
-        </p>
+      <section class="editor" aria-label="Word list and generator controls">
+        <label class="field field-words">
+          <span class="field-label">Words &mdash; one per line, answer: clue</span>
+          <textarea id="words" rows="10" spellcheck="false" autocomplete="off">RATE: Price or speed per unit
+LATE: Not on time
+MATE: Friend, partner on a ship
+DATE: Sweet fruit; also a calendar day
+DARE: Challenge to do something bold
+CARE: Worry; attentive concern
+CORE: Heart, centre of an apple
+MORE: Additional amount
+MOLE: Small burrowing mammal; also a spy
+POLE: Long straight staff; one of Earth's ends</textarea>
+        </label>
+
+        <div class="editor-side">
+          <label class="field field-size">
+            <span class="field-label">Size</span>
+            <select id="size">
+              <option value="11">Small</option>
+              <option value="15" selected>Medium</option>
+              <option value="21">Large</option>
+            </select>
+          </label>
+
+          <div class="controls">
+            <button type="button" id="generate" class="btn btn-primary">Generate</button>
+            <button type="button" id="check" class="btn">Check</button>
+            <button type="button" id="reveal" class="btn">Reveal</button>
+            <button type="button" id="clear" class="btn">Clear</button>
+          </div>
+        </div>
       </section>
 
-      <div class="board-wrap">
-        <canvas
-          id="board"
-          width="480"
-          height="480"
-          role="img"
-          aria-label="Snake board, 20 by 20 cells"
-        ></canvas>
-        <p class="overlay" id="status" role="status" aria-live="polite" data-status="idle">
-          Press Space or Start to play
-        </p>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+
+      <div class="layout">
+        <div id="grid" class="grid-wrap" aria-label="Crossword grid"></div>
+
+        <section class="clues" aria-label="Clues">
+          <h2 class="clues-heading">Across</h2>
+          <ol id="clues-across" class="clue-list"></ol>
+          <h2 class="clues-heading">Down</h2>
+          <ol id="clues-down" class="clue-list"></ol>
+        </section>
       </div>
 
-      <section class="controls" aria-label="Game controls">
-        <button type="button" id="start" class="btn btn-primary">Start</button>
-
-        <label class="speed">
-          <span class="speed-label">Speed</span>
-          <select id="speed">
-            <option value="0">Slow</option>
-            <option value="1" selected>Normal</option>
-            <option value="2">Fast</option>
-          </select>
-        </label>
-      </section>
-
-      <section class="dpad" aria-label="Direction pad">
-        <button type="button" class="pad" data-dir="0" aria-label="Up">&#9650;</button>
-        <button type="button" class="pad" data-dir="3" aria-label="Left">&#9664;</button>
-        <button type="button" class="pad" data-dir="2" aria-label="Down">&#9660;</button>
-        <button type="button" class="pad" data-dir="1" aria-label="Right">&#9654;</button>
-      </section>
-
       <p class="hint">
-        Arrows / WASD to steer &middot; Space to pause &middot; Space or Enter to start
-        again
+        Type a letter to fill a cell and step to the next &middot; click a cell to
+        select it, click it again to switch Across / Down &middot; arrow keys move
+        between cells &middot; Backspace on an empty cell steps back
       </p>
     </main>
 
