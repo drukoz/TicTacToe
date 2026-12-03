@@ -19,11 +19,14 @@ const WIDTH = 20;
 const HEIGHT = 20;
 
 /** Milliseconds per tick, indexed by the value of the speed selector. */
-const SPEEDS = [180, 120, 80];
+const SPEEDS = Object.freeze([180, 120, 80]);
 const DEFAULT_SPEED = 1;
 
 /** localStorage key holding the best score. */
 const BEST_KEY = 'snake.best';
+
+/** Every accepted Direction value, used to validate input from the DOM. */
+const VALID_DIRECTIONS = new Set(Object.values(Direction));
 
 /** Keyboard keys mapped to a Direction. */
 const KEY_TO_DIRECTION = new Map([
@@ -167,7 +170,7 @@ function togglePause() {
  * @param {number} dir a Direction value
  */
 function turn(dir) {
-  if (typeof dir !== 'number' || Number.isNaN(dir)) return;
+  if (!VALID_DIRECTIONS.has(dir)) return;
   if (!running || paused || state.status !== Status.PLAYING) return;
   state = changeDirection(state, dir);
 }
@@ -412,6 +415,34 @@ window.addEventListener('resize', resizeCanvas);
 /* ------------------------------------------------------------------ *
  * Boot
  * ------------------------------------------------------------------ */
+
+/**
+ * Debug and test hook. `window.snake` lets the devtools console (and
+ * tests/page.test.js) read the live state and drive the game without clicking
+ * through the DOM. `state` is the current state object; snake.js never mutates
+ * a state in place, so reading it is safe.
+ */
+window.snake = Object.freeze({
+  get state() {
+    return state;
+  },
+  get running() {
+    return running;
+  },
+  get paused() {
+    return paused;
+  },
+  get best() {
+    return best;
+  },
+  speeds: SPEEDS,
+  bestKey: BEST_KEY,
+  Direction,
+  Status,
+  start: startGame,
+  turn,
+  togglePause,
+});
 
 speedEl.value = String(DEFAULT_SPEED);
 bestEl.textContent = String(best);

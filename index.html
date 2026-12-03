@@ -6,6 +6,21 @@
     <meta name="color-scheme" content="dark" />
     <title>Snake</title>
     <link rel="stylesheet" href="style.css" />
+    <script>
+      // ES modules cannot be imported over file://, which would leave a blank,
+      // unresponsive page. Say what to do instead (runs after main.js boots).
+      if (window.location.protocol === 'file:') {
+        document.addEventListener('DOMContentLoaded', function () {
+          var status = document.getElementById('status');
+          if (!status) return;
+          status.dataset.status = 'needs-http';
+          status.classList.remove('is-hidden');
+          status.textContent =
+            'Snake must be served over HTTP. Run: python3 -m http.server 8000 ' +
+            '(or npm start), then open http://localhost:8000';
+        });
+      }
+    </script>
   </head>
   <body>
     <main class="game">
