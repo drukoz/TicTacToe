@@ -39,6 +39,10 @@
           <span class="stat-label">Best</span>
           <span class="stat-value" id="best">0</span>
         </p>
+        <p class="stat">
+          <span class="stat-label">Name</span>
+          <span class="stat-value" id="name">Snake</span>
+        </p>
       </section>
 
       <div class="board-wrap">
@@ -64,6 +68,25 @@
             <option value="1" selected>Normal</option>
             <option value="2">Fast</option>
           </select>
+        </label>
+      </section>
+
+      <section class="skin" aria-label="Snake look">
+        <label class="skin-field">
+          <span class="skin-label">Colour</span>
+          <input type="color" id="snake-color" value="#4ade80" />
+        </label>
+
+        <label class="skin-field">
+          <span class="skin-label">Name</span>
+          <input
+            type="text"
+            id="snake-name"
+            maxlength="16"
+            placeholder="Snake"
+            autocomplete="off"
+            spellcheck="false"
+          />
         </label>
       </section>
 
