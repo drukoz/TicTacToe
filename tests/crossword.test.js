@@ -124,6 +124,17 @@ function lettersOfSolution(puzzle, blank = '') {
   return puzzle.grid.map((row) => row.map((cell) => cell ?? blank));
 }
 
+/** "x,y" -> index of that cell inside the placement's answer. */
+function answerCells(placement) {
+  const dx = placement.direction === Direction.ACROSS ? 1 : 0;
+  const dy = placement.direction === Direction.DOWN ? 1 : 0;
+  const cells = new Map();
+  for (let i = 0; i < placement.answer.length; i++) {
+    cells.set(placement.x + i * dx + ',' + (placement.y + i * dy), i);
+  }
+  return cells;
+}
+
 /* --------------------------------- exports -------------------------------- */
 
 test('the module exports exactly the contracted names', async () => {
@@ -250,6 +261,146 @@ test('a 7 word list places every word', () => {
     puzzle.placements.map((p) => p.answer).sort(),
     entries.map((e) => e.answer).sort(),
   );
+});
+
+test('the crossing search pairs every placed cell with every answer index', () => {
+  // Degenerate rng: every attempt shuffles identically, so the greedy build is
+  // fully determined and the crossing search is exercised head-on.
+  const build = (list) =>
+    generateCrossword(list, { maxSize: 15, attempts: 30, rng: () => 0.5 });
+
+  // CAT + AR share the 'A' at index 1 of CAT and index 0 of AR: the offsets do
+  // not line up, so this only interlocks if placed cells are paired with every
+  // index of the new answer.
+  const catAr = build([
+    { answer: 'CAT', clue: 'Feline' },
+    { answer: 'AR', clue: 'Letter pair' },
+  ]);
+  assert.deepEqual(catAr.unplaced, []);
+  assert.deepEqual(catAr.grid, [
+    ['C', 'A', 'T'],
+    [null, 'R', null],
+  ]);
+  assert.deepEqual(
+    catAr.placements.map((p) => [p.answer, p.x, p.y, p.direction]),
+    [
+      ['CAT', 0, 0, Direction.ACROSS],
+      ['AR', 1, 0, Direction.DOWN],
+    ],
+  );
+
+  // CAT + ACE share 'A' (index 1 vs 0) and 'C' (index 0 vs 2): both misaligned.
+  const catAce = build([
+    { answer: 'CAT', clue: 'Feline' },
+    { answer: 'ACE', clue: 'One' },
+  ]);
+  assert.deepEqual(catAce.unplaced, []);
+  assert.equal(catAce.placements.length, 2);
+  assert.ok(catAce.width <= 15 && catAce.height <= 15);
+
+  // The case that always worked: the shared 'A' sits at index 1 of both words.
+  const catTar = build([
+    { answer: 'CAT', clue: 'Feline' },
+    { answer: 'TAR', clue: 'Sticky' },
+  ]);
+  assert.deepEqual(catTar.unplaced, []);
+  assert.equal(catTar.placements.length, 2);
+
+  for (const puzzle of [catAr, catAce, catTar]) {
+    const [first, second] = puzzle.placements;
+    const cellsFirst = answerCells(first);
+    const cellsSecond = answerCells(second);
+    const shared = [...cellsFirst.keys()].filter((cell) => cellsSecond.has(cell));
+    assert.ok(shared.length >= 1, `${first.answer} and ${second.answer} must cross`);
+    for (const cell of shared) {
+      const [x, y] = cell.split(',').map(Number);
+      assert.equal(puzzle.grid[y][x], first.answer[cellsFirst.get(cell)]);
+      assert.equal(puzzle.grid[y][x], second.answer[cellsSecond.get(cell)]);
+    }
+  }
+});
+
+test('realistic word lists interlock with every word placed', () => {
+  const lists = [
+    [
+      'PROGRAMMING: writing code',
+      'PUZZLE: this is one',
+      'SOLVER: works it out',
+      'GRID: squares to fill',
+      'MATRIX: number table',
+      'ZEBRA: striped runner',
+      'ORB: glowing sphere',
+      'BRAIN: thinks it through',
+    ].join('\n'),
+    [
+      'REFRIGERATOR: keeps food cold',
+      'KNIFE: cuts things',
+      'KETTLE: boils water',
+      'SPOON: for soup',
+      'FORK: for pasta',
+      'PLATE: dinner sits on it',
+      'BLENDER: makes smoothies',
+    ].join('\n'),
+    [
+      'ELEPHANT: big ears',
+      'GIRAFFE: long neck',
+      'ZEBRA: striped runner',
+      'LION: king of beasts',
+      'TIGER: striped cat',
+      'MONKEY: swings in trees',
+    ].join('\n'),
+    WORD_LIST,
+  ];
+  for (const text of lists) {
+    const entries = parseWordList(text);
+    for (let seed = 1; seed <= 5; seed++) {
+      const puzzle = generateCrossword(entries, {
+        maxSize: 15,
+        attempts: 30,
+        rng: mulberry32(seed),
+      });
+      assert.deepEqual(puzzle.unplaced, [], `${entries[0].answer} seed ${seed}`);
+      assert.equal(puzzle.placements.length, entries.length);
+      assert.ok(puzzle.width <= 15 && puzzle.height <= 15);
+      // The classic layout rules still hold for every one of them.
+      for (const direction of [Direction.ACROSS, Direction.DOWN]) {
+        const runs = letterRuns(puzzle, direction);
+        const answers = puzzle.placements
+          .filter((p) => p.direction === direction)
+          .map((p) => `${p.x},${p.y}|${p.answer}`)
+          .sort();
+        assert.deepEqual(
+          runs.map((r) => `${r.x},${r.y}|${r.text}`).sort(),
+          answers,
+          `seed ${seed}: ${direction === 0 ? 'across' : 'down'} runs`,
+        );
+      }
+      const { numbers } = expectedNumbers(puzzle);
+      assert.deepEqual(puzzle.numbers, numbers);
+    }
+  }
+});
+
+test('a 30 word list fills a large grid', () => {
+  const bank =
+    'TRAIN STATION RAILWAY TRAVEL TICKET JOURNEY PASSENGER PYTHON GARDEN RIVER BRIDGE SAILOR LIGHT TOWERS ORANGE BANANA CHERRY GRAPE MELON LEMON PEAR HOUSE MOUSE GOAT FISH FOREST BRANCH CHESS CHECK KING'.split(
+      ' ',
+    );
+  const entries = parseWordList(bank.map((word) => `${word}: clue`).join('\n'));
+  assert.equal(entries.length, 30);
+  for (let seed = 1; seed <= 4; seed++) {
+    const puzzle = generateCrossword(entries, {
+      maxSize: 21,
+      attempts: 30,
+      rng: mulberry32(seed),
+    });
+    assert.ok(
+      puzzle.placements.length >= 25,
+      `seed ${seed}: placed ${puzzle.placements.length} of ${entries.length}`,
+    );
+    assert.ok(puzzle.width <= 21 && puzzle.height <= 21);
+    assert.equal(puzzle.placements.length + puzzle.unplaced.length, entries.length);
+  }
 });
 
 test('placements reproduce the grid letters exactly and cover it fully', () => {
