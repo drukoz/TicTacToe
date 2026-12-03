@@ -6,6 +6,8 @@
  *
  *   node serve.mjs            # http://localhost:8000
  *   node serve.mjs 3000       # another port (or PORT=3000 node serve.mjs)
+ *
+ * `GET /healthz` answers 200 "ok" so a tester can check the server is up.
  */
 
 import { createServer } from 'node:http';
@@ -52,6 +54,15 @@ export async function resolveFile(urlPath) {
 }
 
 export const server = createServer(async (request, response) => {
+  if (request.method === 'GET' && (request.url ?? '/').split('?')[0] === '/healthz') {
+    response.writeHead(200, {
+      'content-type': 'text/plain; charset=utf-8',
+      'cache-control': 'no-cache',
+    });
+    response.end('ok');
+    return;
+  }
+
   const file = await resolveFile(request.url ?? '/');
   if (file === null) {
     response.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });

@@ -5,6 +5,7 @@ import {
   Direction,
   Status,
   createGame,
+  fillPercent,
   placeFood,
   changeDirection,
   step,
@@ -57,6 +58,7 @@ test('snake.js is DOM-free and exports exactly the contract', async () => {
     'Status',
     'changeDirection',
     'createGame',
+    'fillPercent',
     'placeFood',
     'step',
   ]);
@@ -463,4 +465,51 @@ test('no exported function mutates the state, its arrays or its points', () => {
   const occupiedSnapshot = structuredClone(occupied);
   placeFood(2, 2, occupied, zero);
   assert.deepEqual(occupied, occupiedSnapshot);
+});
+
+test('fillPercent returns the floored integer percent of the board covered', () => {
+  const cases = [
+    { label: 'fresh 20x20 game (3/400)', state: createGame(20, 20, zero), expected: 0 },
+    { label: 'fresh 10x10 game (3/100)', state: createGame(10, 10, zero), expected: 3 },
+    {
+      label: 'three quarters of a 2x2 board',
+      state: {
+        width: 2,
+        height: 2,
+        snake: [
+          { x: 0, y: 0 },
+          { x: 1, y: 0 },
+          { x: 0, y: 1 },
+        ],
+      },
+      expected: 75,
+    },
+    {
+      label: 'one quarter of a 4x1 board',
+      state: { width: 4, height: 1, snake: [{ x: 0, y: 0 }] },
+      expected: 25,
+    },
+    {
+      label: 'full 3x1 board',
+      state: {
+        width: 3,
+        height: 1,
+        snake: [
+          { x: 0, y: 0 },
+          { x: 1, y: 0 },
+          { x: 2, y: 0 },
+        ],
+      },
+      expected: 100,
+    },
+  ];
+
+  for (const { label, state, expected } of cases) {
+    const snapshot = structuredClone(state);
+    const percent = fillPercent(state);
+    assert.equal(percent, expected, label);
+    assert.ok(Number.isInteger(percent), `${label}: result is an integer`);
+    assert.ok(percent >= 0 && percent <= 100, `${label}: result lies in 0..100`);
+    assert.deepEqual(state, snapshot, `${label}: the state is not mutated`);
+  }
 });

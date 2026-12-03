@@ -31,7 +31,7 @@ const readme = await read('readme.md');
 test('index.html exposes every element the page drives', () => {
   assert.match(html, /<title>Snake<\/title>/);
   assert.match(html, /<canvas[^>]+id="board"/);
-  for (const id of ['score', 'best', 'status', 'start', 'speed']) {
+  for (const id of ['score', 'fill', 'best', 'status', 'start', 'speed']) {
     assert.ok(html.includes(`id="${id}"`), `missing #${id}`);
   }
   assert.match(html, /<script type="module" src="main\.js"><\/script>/);
@@ -141,6 +141,7 @@ const statusEl = dom.el('status');
 const statusText = () => statusEl.textContent;
 const statusKind = () => statusEl.dataset.status;
 const scoreText = () => dom.el('score').textContent;
+const fillText = () => dom.el('fill').textContent;
 const bestText = () => dom.el('best').textContent;
 const head = () => snake.state.snake[0];
 const length = () => snake.state.snake.length;
@@ -179,6 +180,7 @@ test('window.snake boots with an idle 20x20 board and a three-cell snake', () =>
   assert.equal(statusText(), 'Press Space or Start to play');
   assert.equal(statusKind(), 'idle');
   assert.equal(scoreText(), '0');
+  assert.equal(fillText(), '0%', 'the board fill starts at 0%');
   assert.equal(bestText(), '0');
   assert.equal(dom.el('start').textContent, 'Start');
 });
@@ -299,6 +301,7 @@ test('eating food grows the snake, scores, and saves the best score', () => {
     assert.equal(snake.state.score, 1);
     assert.equal(scoreText(), '1', 'the score display follows the state');
     assert.equal(length(), 4, 'the snake grew by one cell');
+    assert.equal(fillText(), '1%', '4 cells of 400 is 1% of the board');
     assert.equal(bestText(), '1', 'the best display follows the score');
     assert.equal(dom.store.get('snake.best'), '1', 'best stored under snake.best');
     assert.equal(snake.bestKey, 'snake.best');

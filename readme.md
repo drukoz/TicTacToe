@@ -63,11 +63,16 @@ window.snake.togglePause();
 window.snake.speeds;     // [180, 120, 80]
 ```
 
-## Files
+## Project layout
 
-- `index.html` — page shell: canvas, score/best, status overlay, start, speed, d-pad
-- `serve.mjs` — zero-dependency static server used by `npm start`
-- `style.css` — responsive layout (usable from 320 px wide up to desktop)
-- `main.js` — the game loop, rendering, keyboard/touch input, best score
-- `snake.js` — game rules (`createGame`, `changeDirection`, `step`, `Direction`, `Status`)
-- `tests/` — unit tests for the rules and for the page
+- `index.html` — page shell: canvas, HUD with score / board fill % / best, status overlay, start, speed, d-pad
+- `style.css` — responsive layout and theme
+- `main.js` — game loop, rendering, keyboard/touch input, HUD, best score
+- `snake.js` — pure game rules: `createGame`, `changeDirection`, `step`, `placeFood`, `fillPercent`, `Direction`, `Status`
+- `serve.mjs` — zero-dependency static server for `npm start`, plus `GET /healthz` → `ok`
+- `package.json` — npm scripts start/serve/test, no dependencies
+- `readme.md` — this file: how to play, run and test
+- `tests/snake.test.js` — the rules module: movement, food, collisions, winning
+- `tests/page.test.js` — the page: markup/stylesheet/readme contract, plus `main.js` driven through the DOM stub
+- `tests/serve.test.js` — the static server: HTTP responses, MIME types, path traversal refusal
+- `tests/dom-stub.js` — hand-written DOM stub used by the page tests
