@@ -3,7 +3,7 @@
  *
  * All game rules live in snake.js (pure, DOM-free); this module only wires the
  * page up: it keeps the current state, drives the tick loop, renders the board
- * on a canvas and mirrors score/best/status into the DOM.
+ * on a canvas and mirrors score, board fill, best and status into the DOM.
  */
 
 import {
@@ -12,6 +12,7 @@ import {
   createGame,
   changeDirection,
   step,
+  fillPercent,
 } from './snake.js';
 
 /** Board size in cells. */
@@ -53,6 +54,7 @@ const PALETTE = {
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
 const scoreEl = document.getElementById('score');
+const fillEl = document.getElementById('fill');
 const bestEl = document.getElementById('best');
 const statusEl = document.getElementById('status');
 const startEl = document.getElementById('start');
@@ -133,9 +135,10 @@ function refreshStatus() {
   }
 }
 
-/** Push score, best and status into the DOM. */
+/** Push score, board fill, best and status into the DOM. */
 function refreshHud() {
   scoreEl.textContent = String(state.score);
+  fillEl.textContent = `${fillPercent(state)}%`;
   bestEl.textContent = String(best);
   startEl.textContent = running ? 'Restart' : 'Start';
   refreshStatus();

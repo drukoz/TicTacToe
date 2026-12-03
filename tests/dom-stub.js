@@ -90,6 +90,7 @@ export function installDom({ cssSize = 480, dpr = 2, seedBest } = {}) {
   };
   for (const [id, tag] of [
     ['score', 'P'],
+    ['fill', 'P'],
     ['best', 'P'],
     ['status', 'P'],
     ['start', 'BUTTON'],
