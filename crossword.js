@@ -183,7 +183,17 @@ function commit(board, entry, x, y, direction) {
   });
 }
 
-/** Best spot for `entry` on the current board, crossing at least one word. */
+/**
+ * Best spot for `answer` on the current board, crossing at least one word.
+ *
+ * Every cell of every placed word is paired with every index of the new answer
+ * (j walks the placed word, i walks `answer`), so a shared letter at any offset
+ * in either word yields a candidate: the new word runs through that cell
+ * perpendicular to the placed one, starting `i` steps back from it. The winner
+ * is the valid candidate with the most crossings, ties broken by the smallest
+ * resulting bounding box; ties beyond that keep the first candidate found, so a
+ * given rng always gives the same puzzle.
+ */
 function findSpot(board, answer) {
   let best = null;
   const seen = new Set();
@@ -192,23 +202,26 @@ function findSpot(board, answer) {
     const cross =
       placed.direction === Direction.ACROSS ? Direction.DOWN : Direction.ACROSS;
     const { dx: sx, dy: sy } = stepOf(cross);
-    for (let i = 0; i < answer.length; i++) {
-      const cx = placed.x + i * dx;
-      const cy = placed.y + i * dy;
-      if (board.letters.get(key(cx, cy)) !== answer[i]) continue;
-      const startX = cx - i * sx;
-      const startY = cy - i * sy;
-      const spot = startX + ',' + startY + ',' + cross;
-      if (seen.has(spot)) continue;
-      seen.add(spot);
-      const scored = evaluate(board, answer, startX, startY, cross);
-      if (scored === null || scored.crossings < 1) continue;
-      if (
-        best === null ||
-        scored.crossings > best.crossings ||
-        (scored.crossings === best.crossings && scored.area < best.area)
-      ) {
-        best = { ...scored, x: startX, y: startY, direction: cross };
+    for (let j = 0; j < placed.answer.length; j++) {
+      const cx = placed.x + j * dx;
+      const cy = placed.y + j * dy;
+      const letter = board.letters.get(key(cx, cy));
+      for (let i = 0; i < answer.length; i++) {
+        if (answer[i] !== letter) continue;
+        const startX = cx - i * sx;
+        const startY = cy - i * sy;
+        const spot = startX + ',' + startY + ',' + cross;
+        if (seen.has(spot)) continue;
+        seen.add(spot);
+        const scored = evaluate(board, answer, startX, startY, cross);
+        if (scored === null || scored.crossings < 1) continue;
+        if (
+          best === null ||
+          scored.crossings > best.crossings ||
+          (scored.crossings === best.crossings && scored.area < best.area)
+        ) {
+          best = { ...scored, x: startX, y: startY, direction: cross };
+        }
       }
     }
   }
