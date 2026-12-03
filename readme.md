@@ -22,10 +22,15 @@ the game.
 
 ## Run it locally
 
-ES modules are blocked on the `file://` protocol, so serve the folder over HTTP:
+ES modules are blocked on the `file://` protocol, so the folder must be served
+over HTTP (the page says so in plain text if you open it from disk):
 
 ```sh
-python3 -m http.server 8000   # or: npx serve .
+npm start                     # node serve.mjs, no dependencies, port 8000
+npm run serve                 # python3 -m http.server 8000
+npx serve .                   # any other static server works too
+
+node serve.mjs 3000           # another port
 ```
 
 Then open <http://localhost:8000> and press **Space** (or click **Start**).
@@ -33,13 +38,36 @@ Then open <http://localhost:8000> and press **Space** (or click **Start**).
 ## Run the tests
 
 ```sh
-npm test        # runs node --test tests/*.test.js
+npm test                      # runs node --test tests/*.test.js
+```
+
+- `tests/snake.test.js` — the rules module: movement, food, collisions, winning
+- `tests/page.test.js` — the page: markup contract (ids, d-pad, speed options,
+  messages, stylesheet) plus the behaviour of `main.js` driven through a small
+  DOM stub (`tests/dom-stub.js`): start, steering, pause, eating, best score
+- `tests/serve.test.js` — `serve.mjs` answers over HTTP with the MIME types the
+  browser needs for ES modules, and refuses paths outside the project folder
+
+No dependencies: Node's built-in test runner and a hand-written DOM stub.
+
+## Debug hook
+
+`window.snake` in the browser console exposes the live state and the controls,
+which is handy when inspecting the page (and is what `tests/page.test.js` uses):
+
+```js
+window.snake.state;      // { snake, food, score, direction, status, ... }
+window.snake.start();    // start a new game
+window.snake.turn(0);    // queue a turn (Direction.UP)
+window.snake.togglePause();
+window.snake.speeds;     // [180, 120, 80]
 ```
 
 ## Files
 
 - `index.html` — page shell: canvas, score/best, status overlay, start, speed, d-pad
+- `serve.mjs` — zero-dependency static server used by `npm start`
 - `style.css` — responsive layout (usable from 320 px wide up to desktop)
 - `main.js` — the game loop, rendering, keyboard/touch input, best score
 - `snake.js` — game rules (`createGame`, `changeDirection`, `step`, `Direction`, `Status`)
-- `tests/snake.test.js` — unit tests for the rules module
+- `tests/` — unit tests for the rules and for the page
