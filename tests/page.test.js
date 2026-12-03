@@ -345,3 +345,199 @@ test('a best score read from localStorage is shown at boot', async () => {
   assert.equal(bestText(), '7');
   assert.equal(globalThis.window.snake.best, 7);
 });
+
+/* ------------------------------------------------------------------ *
+ * 3. the snake skin: colour, name, storage
+ * ------------------------------------------------------------------ */
+
+/** The markup tag carrying `id`, so a test can inspect its attributes. */
+function tagOf(id) {
+  const match = new RegExp(`<[a-z]+[^>]*id="${id}"[^>]*>`, 'i').exec(html);
+  assert.ok(match, `#${id} is in the markup`);
+  return match[0];
+}
+
+const nameText = () => dom.el('name').textContent;
+const storedSkin = () => JSON.parse(dom.store.get('snake.skin'));
+
+test('index.html offers a colour picker, a name field and a name in the HUD', () => {
+  assert.ok(html.includes('<section class="skin"'), 'the skin section');
+  assert.ok(html.includes('aria-label="Snake look"'), 'the section is labelled');
+
+  const color = tagOf('snake-color');
+  assert.match(color, /type="color"/);
+  assert.match(color, /value="#4ade80"/);
+
+  const field = tagOf('snake-name');
+  assert.match(field, /type="text"/);
+  assert.match(field, /maxlength="16"/);
+  assert.match(field, /placeholder="Snake"/);
+  assert.match(field, /autocomplete="off"/);
+  assert.match(field, /spellcheck="false"/);
+
+  // every field sits inside a <label> that names it
+  assert.match(html, /<label[^>]*>\s*<span[^>]*>Colour<\/span>/);
+  assert.match(html, /<label[^>]*>\s*<span[^>]*>Name<\/span>/);
+
+  const stat = tagOf('name');
+  assert.match(stat, /class="stat-value"/);
+  assert.match(html, /<span class="stat-label">Name<\/span>/);
+
+  // the page keeps driving every control it had before
+  for (const id of ['score', 'fill', 'best', 'status', 'start', 'speed']) {
+    assert.ok(html.includes(`id="${id}"`), `still has #${id}`);
+  }
+});
+
+test('style.css styles the skin row and keeps a long name inside the HUD', () => {
+  const skinRow = /\.skin\s*\{([^}]*)\}/.exec(css);
+  assert.ok(skinRow, '.skin rules');
+  assert.match(skinRow[1], /display:\s*flex/);
+  assert.match(skinRow[1], /flex-wrap:\s*wrap/);
+  assert.match(skinRow[1], /gap:/);
+  assert.match(skinRow[1], /width:\s*100%/);
+
+  const small = /@media\s*\(max-width:\s*360px\)\s*\{([\s\S]*)/.exec(css);
+  assert.ok(small && /\.skin\s*\{/.test(small[1]), '.skin adapts under 360px');
+
+  const name = /#name\s*\{([^}]*)\}/.exec(css);
+  assert.ok(name, '#name rules');
+  assert.match(name[1], /overflow:\s*hidden/);
+  assert.match(name[1], /text-overflow:\s*ellipsis/);
+  assert.match(name[1], /white-space:\s*nowrap/);
+  assert.match(name[1], /max-width:/);
+});
+
+test('readme.md documents the colour picker, the name field and the skin key', () => {
+  for (const needle of ['snake.skin', 'skin.js', 'tests/skin.test.js', 'Colour', 'Name']) {
+    assert.ok(readme.includes(needle), `readme.md should mention ${needle}`);
+  }
+  assert.match(readme, /^\| Colour \|/m, 'a Controls row for the colour picker');
+  assert.match(readme, /^\| Name \|/m, 'a Controls row for the name field');
+});
+
+test('boot shows the default skin in the HUD, in the fields and on the hook', () => {
+  assert.equal(nameText(), 'Snake');
+  assert.deepEqual({ ...snake.skin }, { name: 'Snake', color: '#4ade80' });
+  assert.equal(dom.el('snake-color').value, '#4ade80');
+  assert.equal(dom.el('snake-name').value, 'Snake');
+  assert.equal(snake.skinKey, 'snake.skin');
+});
+
+test('picking a colour recolours the snake and is saved under snake.skin', () => {
+  dom.setInput('snake-color', '#FF0000');
+  assert.equal(snake.skin.color, '#ff0000', 'the colour is canonicalised');
+  assert.equal(snake.skin.name, 'Snake', 'the name is untouched');
+  assert.equal(dom.el('name').textContent, 'Snake');
+  assert.deepEqual(storedSkin(), { name: 'Snake', color: '#ff0000' });
+});
+
+test('typing a name shows it in the HUD and the field cleans up on change', () => {
+  dom.setInput('snake-name', '  Mr   Slither  ');
+  assert.equal(nameText(), 'Mr Slither', 'the HUD shows the collapsed name');
+  assert.equal(snake.skin.name, 'Mr Slither');
+  assert.equal(
+    dom.el('snake-name').value,
+    '  Mr   Slither  ',
+    'while typing the field keeps what the player typed',
+  );
+
+  dom.el('snake-name').dispatch('change');
+  assert.equal(dom.el('snake-name').value, 'Mr Slither', 'change shows the cleaned name');
+  assert.equal(storedSkin().name, 'Mr Slither');
+  assert.equal(snake.skin.color, '#ff0000', 'the colour survives');
+});
+
+test('a colour that is not a hex value falls back to the default', () => {
+  assert.doesNotThrow(() => dom.setInput('snake-color', 'not-a-colour'));
+  assert.equal(snake.skin.color, '#4ade80');
+  assert.equal(storedSkin().color, '#4ade80');
+  assert.equal(dom.el('name').textContent, 'Mr Slither', 'the name survives');
+});
+
+test('changing the skin mid-game neither restarts nor unpauses the game', () => {
+  dom.el('start').dispatch('click');
+  dom.runFrames(200);
+  assert.equal(snake.running, true);
+  const score = snake.state.score;
+
+  dom.setInput('snake-color', '#0000ff');
+  dom.setInput('snake-name', 'Zigzag');
+  assert.equal(snake.running, true, 'the game is still running');
+  assert.equal(snake.paused, false);
+  assert.equal(snake.state.score, score, 'no restart: the score is untouched');
+  assert.equal(nameText(), 'Zigzag');
+
+  dom.key(' '); // pause
+  assert.equal(snake.paused, true);
+  dom.setInput('snake-color', '#ff8800');
+  assert.equal(snake.paused, true, 'a paused game stays paused while dressing up');
+  assert.equal(snake.running, true);
+  dom.runFrames(300);
+  assert.equal(nameText(), 'Zigzag');
+
+  dom.key(' '); // resume
+  assert.equal(snake.paused, false);
+  assert.ok(runUntilStopped('ArrowDown'), 'the game still plays on to the wall');
+});
+
+test('typing in the name field is never a game key and is never blocked', () => {
+  const field = dom.el('snake-name');
+  const before = {
+    running: snake.running,
+    paused: snake.paused,
+    direction: snake.state.direction,
+    score: snake.state.score,
+    status: snake.state.status,
+  };
+
+  for (const keyName of [' ', 'ArrowLeft', 'a', 's', 'Enter']) {
+    const event = dom.keyOn(keyName, field);
+    assert.equal(event.prevented, false, `${keyName} must reach the field`);
+  }
+
+  assert.equal(snake.running, before.running, 'typing does not start a game');
+  assert.equal(snake.paused, before.paused, 'typing does not pause');
+  assert.equal(snake.state.direction, before.direction, 'typing does not steer');
+  assert.equal(snake.state.score, before.score);
+  assert.equal(snake.state.status, before.status);
+
+  // a colour picker is a control, not a text field: it keeps the old behaviour
+  assert.ok(dom.keyOn(' ', dom.el('snake-color')).prevented);
+});
+
+test('a stored skin is restored at boot, and a corrupt one falls back', async () => {
+  dom.store.set('snake.skin', JSON.stringify({ name: 'Cobra', color: '#f0f' }));
+  await import('../main.js?reload=2'); // fresh module instance, same storage
+  const restored = globalThis.window.snake;
+  assert.deepEqual({ ...restored.skin }, { name: 'Cobra', color: '#ff00ff' });
+  assert.equal(dom.el('name').textContent, 'Cobra');
+  assert.equal(dom.el('snake-color').value, '#ff00ff');
+  assert.equal(dom.el('snake-name').value, 'Cobra');
+
+  dom.store.set('snake.skin', '{bad');
+  await import('../main.js?reload=3');
+  const corrupt = globalThis.window.snake;
+  assert.deepEqual({ ...corrupt.skin }, { name: 'Snake', color: '#4ade80' });
+  assert.equal(nameText(), 'Snake', 'the HUD shows the default name again');
+  assert.equal(dom.el('snake-color').value, '#4ade80');
+});
+
+test('a skin seeded in storage is picked up at boot', async () => {
+  // a fresh stub, seeded before the page module runs (kept last: it replaces
+  // the stub globals the tests above share)
+  const seeded = installDom({
+    cssSize: 480,
+    dpr: 2,
+    seedSkin: '{"name":"Vipera","color":"#0af"}',
+  });
+  assert.equal(seeded.el('snake-color').type, 'color');
+  assert.equal(seeded.el('snake-name').type, 'text');
+
+  await import('../main.js?reload=4');
+  const page = globalThis.window.snake;
+  assert.deepEqual({ ...page.skin }, { name: 'Vipera', color: '#00aaff' });
+  assert.equal(seeded.el('name').textContent, 'Vipera');
+  assert.equal(seeded.el('snake-color').value, '#00aaff');
+  assert.equal(seeded.el('snake-name').value, 'Vipera');
+});
