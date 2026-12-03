@@ -1,16 +1,36 @@
 /* Snake — layout and board styling. */
 
+/* Light is the default theme; the dark palette returns under
+ * prefers-color-scheme: dark. The board itself never follows the theme —
+ * see #board below — so the canvas always looks the same. */
+
 :root {
-  --bg: #05090d;
-  --panel: #101820;
-  --line: #1f2c38;
-  --text: #e8f1f8;
-  --muted: #93a7b8;
-  --accent: #22c55e;
+  --bg: #eef3f7;
+  --bg-glow: #ffffff;
+  --panel: #ffffff;
+  --line: #d3dde6;
+  --text: #0f1a24;
+  --muted: #52677a;
+  --accent: #16a34a;
   --accent-dark: #15803d;
-  --danger: #ef4444;
-  --focus: #7dd3fc;
+  --danger: #dc2626;
+  --focus: #0369a1;
   --board-max: 480px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #05090d;
+    --bg-glow: #0d1620;
+    --panel: #101820;
+    --line: #1f2c38;
+    --text: #e8f1f8;
+    --muted: #93a7b8;
+    --accent: #22c55e;
+    --accent-dark: #15803d;
+    --danger: #ef4444;
+    --focus: #7dd3fc;
+  }
 }
 
 * {
@@ -27,7 +47,7 @@ body {
   display: flex;
   justify-content: center;
   padding: clamp(8px, 3vw, 32px);
-  background: radial-gradient(120% 120% at 50% 0%, #0d1620 0%, var(--bg) 60%);
+  background: radial-gradient(120% 120% at 50% 0%, var(--bg-glow) 0%, var(--bg) 60%);
   color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   line-height: 1.4;
@@ -97,13 +117,17 @@ body {
   width: 100%;
 }
 
+/* The board is deliberately exempt from the theme: these are literal colours
+ * matching the canvas PALETTE in main.js, so the game looks the same in light
+ * and in dark mode. */
+
 #board {
   display: block;
   width: 100%;
   max-width: 100%;
   aspect-ratio: 1 / 1;
-  background: var(--panel);
-  border: 1px solid var(--line);
+  background: #101820;
+  border: 1px solid #1f2c38;
   border-radius: 12px;
   touch-action: none;
 }
@@ -118,6 +142,8 @@ body {
   padding: 12px;
   border-radius: 12px;
   background: rgba(5, 9, 13, 0.72);
+  /* sits on the always-dark board, so its text colour is fixed too */
+  color: #e8f1f8;
   font-size: clamp(0.95rem, 4vw, 1.25rem);
   font-weight: 600;
   text-align: center;
@@ -166,6 +192,8 @@ body {
 .btn-primary {
   background: var(--accent-dark);
   border-color: var(--accent);
+  /* green in both themes, so the label cannot follow the theme text colour */
+  color: #f0fdf4;
 }
 
 .btn-primary:hover {
