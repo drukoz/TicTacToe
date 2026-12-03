@@ -83,6 +83,54 @@ test('style.css lays the arrow buttons out as a d-pad with visible focus', () =>
   assert.match(css, /:focus-visible\s*\{[^}]*outline:/);
 });
 
+test('style.css is light by default and dark under prefers-color-scheme: dark', () => {
+  // the page around the board is a light palette by default ...
+  const firstRoot = /:root\s*\{([^}]*)\}/.exec(css);
+  assert.ok(firstRoot, ':root rules');
+  assert.ok(!firstRoot[1].includes('#05090d'), 'the default theme is not the dark one');
+  assert.match(firstRoot[1], /--bg:\s*#eef3f7/);
+  assert.match(firstRoot[1], /--panel:\s*#ffffff/);
+  assert.match(firstRoot[1], /--text:\s*#0f1a24/);
+  assert.match(firstRoot[1], /--board-max:\s*480px/);
+
+  // ... and the dark palette comes back under the media query.
+  assert.match(css, /@media\s*\(prefers-color-scheme:\s*dark\)/);
+  const dark = /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{([\s\S]*?)\n\}/.exec(css);
+  assert.ok(dark, 'prefers-color-scheme: dark block');
+  for (const token of [
+    '--bg: #05090d',
+    '--bg-glow: #0d1620',
+    '--panel: #101820',
+    '--line: #1f2c38',
+    '--text: #e8f1f8',
+    '--muted: #93a7b8',
+    '--accent: #22c55e',
+    '--accent-dark: #15803d',
+    '--danger: #ef4444',
+    '--focus: #7dd3fc',
+  ]) {
+    assert.ok(dark[1].includes(token), `the dark theme restores ${token}`);
+  }
+
+  // the page glow follows the theme.
+  assert.match(css, /radial-gradient\([^;]*var\(--bg-glow\)/);
+
+  // the board is exempt from the theme, so it looks identical in both.
+  const board = /#board\s*\{([^}]*)\}/.exec(css);
+  assert.ok(board, '#board rules');
+  assert.match(board[1], /background:\s*#101820/);
+  assert.match(board[1], /border:\s*1px solid #1f2c38/);
+  const overlay = /\.overlay\s*\{([^}]*)\}/.exec(css);
+  assert.ok(overlay, '.overlay rules');
+  assert.match(overlay[1], /color:\s*#e8f1f8/);
+  const primary = /\.btn-primary\s*\{([^}]*)\}/.exec(css);
+  assert.ok(primary, '.btn-primary rules');
+  assert.match(primary[1], /color:\s*#f0fdf4/);
+
+  // form controls (the speed selector) follow the theme too.
+  assert.match(html, /name="color-scheme" content="light dark"/);
+});
+
 test('main.js keeps the rules in snake.js and drives them from the page', () => {
   assert.match(pageSource, /from '\.\/snake\.js'/);
   for (const name of ['createGame', 'changeDirection', 'step', 'Direction', 'Status']) {
