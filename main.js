@@ -1,9 +1,10 @@
 /**
  * Snake — browser front-end.
  *
- * All game rules live in snake.js (pure, DOM-free); this module only wires the
- * page up: it keeps the current state, drives the tick loop, renders the board
- * on a canvas and mirrors score, board fill, best and status into the DOM.
+ * All game rules live in snake.js (pure, DOM-free) and all skin rules in skin.js
+ * (also pure); this module only wires the page up: it keeps the current state,
+ * drives the tick loop, renders the board on a canvas and mirrors score, board
+ * fill, best, status and the player's snake name into the DOM.
  */
 
 import {
@@ -14,6 +15,8 @@ import {
   step,
   fillPercent,
 } from './snake.js';
+
+import { SKIN_KEY, makeSkin, parseSkin, serializeSkin, headColor } from './skin.js';
 
 /** Board size in cells. */
 const WIDTH = 20;
@@ -41,14 +44,21 @@ const KEY_TO_DIRECTION = new Map([
   ['a', Direction.LEFT],
 ]);
 
+/**
+ * `<input>` types that are not text fields. In every other input — as in a
+ * textarea or a contentEditable element — the keys belong to the player, never
+ * to the game.
+ */
+const NON_TEXT_INPUT_TYPES = new Set(['button', 'color', 'checkbox', 'radio']);
+
 const PALETTE = {
   board: '#101820',
   checker: 'rgba(255, 255, 255, 0.03)',
   grid: 'rgba(255, 255, 255, 0.05)',
-  snake: '#4ade80',
-  head: '#15803d',
   food: '#ef4444',
   foodShine: 'rgba(255, 255, 255, 0.35)',
+  nameFill: '#ffffff',
+  nameStroke: 'rgba(5, 9, 13, 0.9)',
 };
 
 const canvas = document.getElementById('board');
@@ -56,9 +66,12 @@ const ctx = canvas.getContext('2d');
 const scoreEl = document.getElementById('score');
 const fillEl = document.getElementById('fill');
 const bestEl = document.getElementById('best');
+const nameStatEl = document.getElementById('name');
 const statusEl = document.getElementById('status');
 const startEl = document.getElementById('start');
 const speedEl = document.getElementById('speed');
+const colorEl = document.getElementById('snake-color');
+const nameEl = document.getElementById('snake-name');
 const padEls = Array.from(document.querySelectorAll('[data-dir]'));
 
 /** @type {object} current game state, as returned by snake.js */
@@ -70,6 +83,8 @@ let running = false;
 let paused = false;
 /** Best score, loaded from localStorage. */
 let best = loadBest();
+/** { name, color } of the player's snake, loaded from localStorage. */
+let skin = loadSkin();
 
 /** Side of one cell in canvas pixels (recomputed on resize). */
 let cell = 24;
@@ -105,6 +120,45 @@ function saveBest(value) {
 }
 
 /* ------------------------------------------------------------------ *
+ * Snake skin (colour + name)
+ * ------------------------------------------------------------------ */
+
+/**
+ * Read the stored skin, tolerating a missing, corrupt or blocked storage.
+ * parseSkin never throws, and neither does this.
+ *
+ * @returns {Readonly<{name: string, color: string}>} the player's skin
+ */
+function loadSkin() {
+  try {
+    return parseSkin(window.localStorage.getItem(SKIN_KEY));
+  } catch {
+    return makeSkin();
+  }
+}
+
+/** Persist the skin, ignoring storage failures (private mode, etc.). */
+function saveSkin() {
+  try {
+    window.localStorage.setItem(SKIN_KEY, serializeSkin(skin));
+  } catch {
+    /* storage unavailable — the skin simply is not remembered */
+  }
+}
+
+/**
+ * Rebuild the skin from the two form fields, store it and show it.
+ *
+ * Only the skin changes: the game keeps running (or stays paused) untouched.
+ */
+function applySkinFromForm() {
+  skin = makeSkin({ name: nameEl.value, color: colorEl.value });
+  saveSkin();
+  refreshHud();
+  draw();
+}
+
+/* ------------------------------------------------------------------ *
  * Status messages
  * ------------------------------------------------------------------ */
 
@@ -135,11 +189,12 @@ function refreshStatus() {
   }
 }
 
-/** Push score, board fill, best and status into the DOM. */
+/** Push score, board fill, best, snake name and status into the DOM. */
 function refreshHud() {
   scoreEl.textContent = String(state.score);
   fillEl.textContent = `${fillPercent(state)}%`;
   bestEl.textContent = String(best);
+  nameStatEl.textContent = skin.name;
   startEl.textContent = running ? 'Restart' : 'Start';
   refreshStatus();
 }
@@ -283,14 +338,58 @@ function drawFood() {
   ctx.fill();
 }
 
-/** Snake body first, then the head in a darker shade so it stands out. */
+/** Snake body in the player's colour, then the head in a darker shade. */
 function drawSnake() {
   for (let i = state.snake.length - 1; i >= 1; i -= 1) {
-    fillCell(state.snake[i], PALETTE.snake);
+    fillCell(state.snake[i], skin.color);
   }
   if (state.snake.length > 0) {
-    fillCell(state.snake[0], PALETTE.head);
+    fillCell(state.snake[0], headColor(skin.color));
   }
+}
+
+/**
+ * Half the on-canvas width of `text` at `size` px, padding included.
+ *
+ * Prefers the real metrics; falls back to a per-character estimate when the
+ * context cannot measure (and never lets a name be wider than the board).
+ *
+ * @param {string} text the snake name
+ * @param {number} size font size in canvas pixels
+ * @returns {number} half the text width, clamped to half the board
+ */
+function textHalfWidth(text, size) {
+  const metrics = typeof ctx.measureText === 'function' ? ctx.measureText(text) : null;
+  const width =
+    metrics && typeof metrics.width === 'number' ? metrics.width : text.length * size * 0.6;
+  return Math.min(width / 2 + size * 0.15, canvasPx / 2);
+}
+
+/**
+ * The snake's name, centred on the head and one cell above it (below when the
+ * head sits on the top row). White on a dark stroke, so it reads on any colour.
+ */
+function drawSnakeName() {
+  if (state.snake.length === 0) return;
+  const head = state.snake[0];
+  const size = Math.max(10, cell * 0.55);
+  const half = textHalfWidth(skin.name, size);
+
+  ctx.font = `700 ${size}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+
+  const centerY = (head.y === 0 ? head.y + 1.5 : head.y - 0.5) * cell;
+  const centerX = (head.x + 0.5) * cell;
+  // Keep the whole name on the board, even near a wall.
+  const x = Math.min(Math.max(centerX, half), Math.max(half, canvasPx - half));
+
+  ctx.lineWidth = Math.max(2, size * 0.22);
+  ctx.strokeStyle = PALETTE.nameStroke;
+  ctx.strokeText(skin.name, x, centerY);
+  ctx.fillStyle = PALETTE.nameFill;
+  ctx.fillText(skin.name, x, centerY);
 }
 
 /** Repaint the whole board. */
@@ -299,6 +398,7 @@ function draw() {
   drawGrid();
   drawFood();
   drawSnake();
+  drawSnakeName();
 }
 
 /* ------------------------------------------------------------------ *
@@ -353,7 +453,27 @@ function isFormControl(target) {
     || target.isContentEditable;
 }
 
+/**
+ * True when the player is typing text, not playing: keys must reach the field
+ * untouched, so spaces, arrows and letters do not steer, start or pause.
+ *
+ * @param {unknown} target the keydown target
+ * @returns {boolean} true for text fields, textareas and editable elements
+ */
+function isTextEntry(target) {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  if (tag === 'TEXTAREA') return true;
+  if (tag === 'INPUT') {
+    const type = String(target.type ?? 'text').toLowerCase();
+    return !NON_TEXT_INPUT_TYPES.has(type);
+  }
+  return target.isContentEditable === true;
+}
+
 window.addEventListener('keydown', (event) => {
+  // Typing in the name field is never a game key: no preventDefault, no steering.
+  if (isTextEntry(event.target)) return;
   if (event.metaKey || event.ctrlKey || event.altKey) return;
 
   const key = event.key.toLowerCase();
@@ -390,6 +510,14 @@ startEl.addEventListener('click', () => {
 speedEl.addEventListener('change', () => {
   // The loop reads the selector on every tick, so nothing else is needed.
   accumulator = 0;
+});
+
+// The skin is live: every keystroke recolours the snake and renames it, without
+// touching the running, paused or idle game.
+colorEl.addEventListener('input', applySkinFromForm);
+nameEl.addEventListener('input', applySkinFromForm);
+nameEl.addEventListener('change', () => {
+  nameEl.value = skin.name; // leave the field showing the cleaned-up name
 });
 
 for (const padEl of padEls) {
@@ -438,8 +566,12 @@ window.snake = Object.freeze({
   get best() {
     return best;
   },
+  get skin() {
+    return skin;
+  },
   speeds: SPEEDS,
   bestKey: BEST_KEY,
+  skinKey: SKIN_KEY,
   Direction,
   Status,
   start: startGame,
@@ -449,6 +581,8 @@ window.snake = Object.freeze({
 
 speedEl.value = String(DEFAULT_SPEED);
 bestEl.textContent = String(best);
+colorEl.value = skin.color;
+nameEl.value = skin.name;
 resizeCanvas();
 refreshHud();
 window.requestAnimationFrame(frame);

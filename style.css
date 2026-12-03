@@ -90,6 +90,16 @@ body {
   font-weight: 700;
 }
 
+/* A player-chosen name must never widen the HUD: it is cut with an ellipsis. */
+#name {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ---------------- board ---------------- */
 
 .board-wrap {
@@ -199,6 +209,60 @@ body {
   font: inherit;
 }
 
+/* ---------------- snake skin ---------------- */
+
+.skin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.skin-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.skin-label {
+  flex: 0 0 auto;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+#snake-color {
+  flex: 0 0 auto;
+  width: 2.5rem;
+  height: 2rem;
+  padding: 2px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+#snake-name {
+  min-width: 0;
+  width: 8.5rem;
+  max-width: 100%;
+  padding: 6px 8px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+
 /* ---------------- d-pad ---------------- */
 
 .dpad {
@@ -263,7 +327,7 @@ body {
 
 /* ---------------- focus visibility ---------------- */
 
-:where(button, select, a, [tabindex]):focus-visible {
+:where(button, select, input, a, [tabindex]):focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
@@ -287,6 +351,19 @@ body {
 
   .controls {
     gap: 8px;
+  }
+
+  .skin {
+    gap: 8px;
+  }
+
+  .skin-field {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  #snake-name {
+    width: 7rem;
   }
 }
 

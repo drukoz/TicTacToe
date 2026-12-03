@@ -2,7 +2,8 @@
  * Minimal DOM and canvas stub, just enough for main.js to run in Node.
  *
  * The page module touches a handful of browser APIs: the elements it looks up
- * by id, the `[data-dir]` buttons, window keydown/resize, requestAnimationFrame,
+ * by id (HUD text, buttons, the speed selector, the two snake-skin inputs), the
+ * `[data-dir]` buttons, window keydown/resize, requestAnimationFrame,
  * devicePixelRatio, localStorage and ResizeObserver. This module fakes all of
  * them, records events, and lets a test drive time with `runFrames(ms)`.
  */
@@ -47,6 +48,7 @@ export class HTMLElement extends StubElement {}
 class HTMLCanvasElement extends HTMLElement {}
 class HTMLButtonElement extends HTMLElement {}
 class HTMLSelectElement extends HTMLElement {}
+class HTMLInputElement extends HTMLElement {}
 
 /** Canvas 2D context that swallows every drawing call. */
 function stubContext() {
@@ -69,11 +71,13 @@ function stubContext() {
  * @param {number} [options.cssSize=480] CSS width of the canvas in pixels
  * @param {number} [options.dpr=2] device pixel ratio
  * @param {string} [options.seedBest] value pre-stored under the best-score key
+ * @param {string} [options.seedSkin] value pre-stored under the snake-skin key
  * @returns stubbed environment plus input and time helpers
  */
-export function installDom({ cssSize = 480, dpr = 2, seedBest } = {}) {
+export function installDom({ cssSize = 480, dpr = 2, seedBest, seedSkin } = {}) {
   const store = new Map();
   if (seedBest !== undefined) store.set('snake.best', seedBest);
+  if (seedSkin !== undefined) store.set('snake.skin', seedSkin);
 
   const canvas = new HTMLCanvasElement('board', 'CANVAS');
   canvas.clientWidth = cssSize;
@@ -87,18 +91,29 @@ export function installDom({ cssSize = 480, dpr = 2, seedBest } = {}) {
     P: HTMLElement,
     BUTTON: HTMLButtonElement,
     SELECT: HTMLSelectElement,
+    INPUT: HTMLInputElement,
   };
   for (const [id, tag] of [
     ['score', 'P'],
     ['fill', 'P'],
     ['best', 'P'],
+    ['name', 'P'],
     ['status', 'P'],
     ['start', 'BUTTON'],
     ['speed', 'SELECT'],
+    ['snake-color', 'INPUT'],
+    ['snake-name', 'INPUT'],
   ]) {
     const Tag = classes[tag];
     elements.set(id, new Tag(id, tag));
   }
+  // The skin fields are inputs with a type and an initial value, like in the page.
+  const colorInput = elements.get('snake-color');
+  colorInput.type = 'color';
+  colorInput.value = '#4ade80';
+  const nameInput = elements.get('snake-name');
+  nameInput.type = 'text';
+  nameInput.value = '';
 
   const pads = [0, 3, 2, 1].map((dir) => {
     const pad = new HTMLButtonElement('', 'BUTTON');
@@ -190,6 +205,16 @@ export function installDom({ cssSize = 480, dpr = 2, seedBest } = {}) {
       const select = elements.get('speed');
       select.value = String(value);
       select.dispatch('change');
+    },
+
+    /**
+     * Type into an input the way the player does: set its value, then fire the
+     * event (`'input'` per keystroke, `'change'` when the field is left).
+     */
+    setInput: (id, value, type = 'input') => {
+      const input = elements.get(id);
+      input.value = String(value);
+      input.dispatch(type);
     },
 
     /** Advance the clock in ~16 ms slices, running one rAF batch per slice. */
