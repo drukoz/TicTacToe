@@ -167,3 +167,20 @@ export function step(state, rng = Math.random) {
     status: food === null ? Status.WON : Status.PLAYING,
   };
 }
+
+/**
+ * Share of the board the snake currently covers.
+ *
+ * Integer maths only: `snake.length * 100` is computed before the division, so
+ * a quarter of the board is exactly 25. The result is floored and clamped to
+ * the 0..100 range; a board whose area is not a positive number yields 0.
+ *
+ * @param {{width:number,height:number,snake:{x:number,y:number}[]}} state
+ * @returns {number} integer 0..100 = floor(snake.length * 100 / (width * height))
+ */
+export function fillPercent(state) {
+  const area = state.width * state.height;
+  if (!(area > 0)) return 0;
+  const percent = Math.floor((state.snake.length * 100) / area);
+  return Math.min(100, Math.max(0, percent));
+}
