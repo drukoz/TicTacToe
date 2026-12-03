@@ -1,451 +1,341 @@
 /**
- * Snake — browser front-end.
+ * Crossword Generator — browser front-end.
  *
- * All game rules live in snake.js (pure, DOM-free); this module only wires the
- * page up: it keeps the current state, drives the tick loop, renders the board
- * on a canvas and mirrors score/best/status into the DOM.
+ * All the rules live in crossword.js (pure, DOM-free) and all the markup in
+ * view.js (pure, DOM-free); this module only wires the page up. It keeps the
+ * current puzzle, the player's letters, the marks from the last check and the
+ * current direction, renders them through view.js and handles typing, cell
+ * navigation and the four action buttons.
  */
 
 import {
   Direction,
-  Status,
-  createGame,
-  changeDirection,
-  step,
-} from './snake.js';
+  Mark,
+  parseWordList,
+  generateCrossword,
+  checkLetters,
+} from './crossword.js';
+import { renderGrid, renderClues } from './view.js';
 
-/** Board size in cells. */
-const WIDTH = 20;
-const HEIGHT = 20;
+const wordsEl = document.getElementById('words');
+const sizeEl = document.getElementById('size');
+const generateEl = document.getElementById('generate');
+const checkEl = document.getElementById('check');
+const revealEl = document.getElementById('reveal');
+const clearEl = document.getElementById('clear');
+const gridEl = document.getElementById('grid');
+const acrossEl = document.getElementById('clues-across');
+const downEl = document.getElementById('clues-down');
+const statusEl = document.getElementById('status');
 
-/** Milliseconds per tick, indexed by the value of the speed selector. */
-const SPEEDS = Object.freeze([180, 120, 80]);
-const DEFAULT_SPEED = 1;
+/** Fixed status messages, so the tests and the page agree on the wording. */
+const MSG = Object.freeze({
+  tooShort: 'Add at least two words (one per line, answer: clue)',
+  solved: 'Solved!',
+  revealed: 'Revealed',
+  cleared: 'Cleared',
+});
 
-/** localStorage key holding the best score. */
-const BEST_KEY = 'snake.best';
+/** A puzzle with nothing in it, so the handlers are safe before the first Generate. */
+const EMPTY_PUZZLE = Object.freeze({
+  width: 0,
+  height: 0,
+  grid: [],
+  numbers: [],
+  placements: [],
+  unplaced: [],
+});
 
-/** Every accepted Direction value, used to validate input from the DOM. */
-const VALID_DIRECTIONS = new Set(Object.values(Direction));
+/** @type {object} the current puzzle, as returned by generateCrossword() */
+let puzzle = EMPTY_PUZZLE;
+/** @type {string[][]} the player's letters, same shape as puzzle.grid, '' = empty */
+let letters = [];
+/** @type {number[][]} Mark values from the last check, same shape as the grid */
+let marks = [];
+/** @type {number} Direction the next typed letter advances along */
+let direction = Direction.ACROSS;
+/** The cell that holds (or had) the focus. */
+let current = { x: -1, y: -1 };
 
-/** Keyboard keys mapped to a Direction. */
-const KEY_TO_DIRECTION = new Map([
-  ['arrowup', Direction.UP],
-  ['arrowright', Direction.RIGHT],
-  ['arrowdown', Direction.DOWN],
-  ['arrowleft', Direction.LEFT],
-  ['w', Direction.UP],
-  ['d', Direction.RIGHT],
-  ['s', Direction.DOWN],
-  ['a', Direction.LEFT],
+/** Arrow keys mapped to the grid step each one takes. */
+const ARROW_STEPS = new Map([
+  ['ArrowLeft', { dx: -1, dy: 0 }],
+  ['ArrowRight', { dx: 1, dy: 0 }],
+  ['ArrowUp', { dx: 0, dy: -1 }],
+  ['ArrowDown', { dx: 0, dy: 1 }],
 ]);
 
-const PALETTE = {
-  board: '#101820',
-  checker: 'rgba(255, 255, 255, 0.03)',
-  grid: 'rgba(255, 255, 255, 0.05)',
-  snake: '#4ade80',
-  head: '#15803d',
-  food: '#ef4444',
-  foodShine: 'rgba(255, 255, 255, 0.35)',
-};
-
-const canvas = document.getElementById('board');
-const ctx = canvas.getContext('2d');
-const scoreEl = document.getElementById('score');
-const bestEl = document.getElementById('best');
-const statusEl = document.getElementById('status');
-const startEl = document.getElementById('start');
-const speedEl = document.getElementById('speed');
-const padEls = Array.from(document.querySelectorAll('[data-dir]'));
-
-/** @type {object} current game state, as returned by snake.js */
-let state = createGame(WIDTH, HEIGHT);
-
-/** True while a game is running (started, not finished). */
-let running = false;
-/** True while a running game is frozen by the player. */
-let paused = false;
-/** Best score, loaded from localStorage. */
-let best = loadBest();
-
-/** Side of one cell in canvas pixels (recomputed on resize). */
-let cell = 24;
-/** Size of the canvas backing store in pixels (square). */
-let canvasPx = 480;
-
-/** Loop bookkeeping for the requestAnimationFrame accumulator. */
-let accumulator = 0;
-let lastFrameMs = 0;
-
 /* ------------------------------------------------------------------ *
- * Best score
+ * Grid helpers
  * ------------------------------------------------------------------ */
 
-/** Read the stored best score, tolerating a missing or blocked storage. */
-function loadBest() {
-  try {
-    const raw = window.localStorage.getItem(BEST_KEY);
-    const value = Number(raw);
-    return Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
-  } catch {
-    return 0;
-  }
+/** @returns {boolean} true when (x, y) is a playable, letter-bearing cell */
+function isLetterCell(x, y) {
+  const row = Array.isArray(puzzle.grid) ? puzzle.grid[y] : null;
+  return Array.isArray(row) && typeof row[x] === 'string';
 }
 
-/** Persist the best score, ignoring storage failures (private mode, etc.). */
-function saveBest(value) {
-  try {
-    window.localStorage.setItem(BEST_KEY, String(value));
-  } catch {
-    /* storage unavailable — the score simply is not remembered */
-  }
+/** @returns {boolean} true when (x, y) is inside the puzzle's bounding box */
+function inBounds(x, y) {
+  return (
+    Number.isInteger(x) &&
+    Number.isInteger(y) &&
+    x >= 0 &&
+    y >= 0 &&
+    y < puzzle.height &&
+    x < puzzle.width
+  );
 }
 
-/* ------------------------------------------------------------------ *
- * Status messages
- * ------------------------------------------------------------------ */
-
-/**
- * Show a status message over the board.
- *
- * @param {string} message text to show (empty string hides the overlay)
- * @param {string} kind one of "idle" | "playing" | "paused" | "over" | "won"
- */
-function setStatus(message, kind) {
-  statusEl.textContent = message;
-  statusEl.dataset.status = kind;
-  statusEl.classList.toggle('is-hidden', message === '');
-}
-
-/** Pick the message that matches the current game state. */
-function refreshStatus() {
-  if (state.status === Status.GAME_OVER) {
-    setStatus(`Game over — score ${state.score}. Press Space to restart`, 'over');
-  } else if (state.status === Status.WON) {
-    setStatus('You win!', 'won');
-  } else if (paused) {
-    setStatus('Paused', 'paused');
-  } else if (!running) {
-    setStatus('Press Space or Start to play', 'idle');
-  } else {
-    setStatus('', 'playing');
-  }
-}
-
-/** Push score, best and status into the DOM. */
-function refreshHud() {
-  scoreEl.textContent = String(state.score);
-  bestEl.textContent = String(best);
-  startEl.textContent = running ? 'Restart' : 'Start';
-  refreshStatus();
-}
-
-/* ------------------------------------------------------------------ *
- * Game flow
- * ------------------------------------------------------------------ */
-
-/** Start a fresh game with the currently selected speed. */
-function startGame() {
-  state = createGame(WIDTH, HEIGHT);
-  running = true;
-  paused = false;
-  accumulator = 0;
-  lastFrameMs = 0;
-  refreshHud();
-  draw();
-}
-
-/** Toggle the pause of a running game. */
-function togglePause() {
-  if (!running || state.status !== Status.PLAYING) return;
-  paused = !paused;
-  accumulator = 0;
-  refreshStatus();
+/** Build a grid-shaped array from a factory, e.g. () => '' for blank letters. */
+function mapCells(makeCell) {
+  const grid = Array.isArray(puzzle.grid) ? puzzle.grid : [];
+  return grid.map((row) => row.map((cell) => makeCell(cell)));
 }
 
 /**
- * Queue a turn, starting nothing and never throwing.
+ * The cell a grid event came from, as { x, y }, or null when the event did
+ * not come from a playable cell.
  *
- * @param {number} dir a Direction value
+ * @param {object} node event target
  */
-function turn(dir) {
-  if (!VALID_DIRECTIONS.has(dir)) return;
-  if (!running || paused || state.status !== Status.PLAYING) return;
-  state = changeDirection(state, dir);
+function coordsOf(node) {
+  const data = node && node.dataset;
+  if (!data || data.x === undefined || data.y === undefined) return null;
+  const x = Number(data.x);
+  const y = Number(data.y);
+  if (!Number.isInteger(x) || !Number.isInteger(y)) return null;
+  return isLetterCell(x, y) ? { x, y } : null;
 }
 
-/** Advance the game by exactly one tick and paint the result. */
-function tick() {
-  state = step(state);
+/** The <input> of one cell, looked up inside the rendered grid. */
+function inputAt(x, y) {
+  return gridEl.querySelector(`.cw-input[data-x="${x}"][data-y="${y}"]`);
+}
 
-  if (state.score > best) {
-    best = state.score;
-    saveBest(best);
-  }
-  if (state.status !== Status.PLAYING) {
-    running = false;
-    paused = false;
-  }
+/** Focus the cell at (x, y) and remember it as the current one. */
+function focusCell(x, y) {
+  current = { x, y };
+  const input = inputAt(x, y);
+  if (input) input.focus();
+}
 
-  refreshHud();
-  draw();
+/** First letter cell reached from (fromX, fromY) by stepping (dx, dy). */
+function cellOffset(dx, dy, fromX, fromY) {
+  let x = fromX;
+  let y = fromY;
+  for (;;) {
+    x += dx;
+    y += dy;
+    if (!inBounds(x, y)) return null;
+    if (isLetterCell(x, y)) return { x, y };
+  }
+}
+
+/** Move the focus `step` cells (+1 forward, -1 back) along `direction`. */
+function moveFocus(step) {
+  const across = direction === Direction.ACROSS;
+  const next = cellOffset(across ? step : 0, across ? 0 : step, current.x, current.y);
+  if (next) focusCell(next.x, next.y);
+}
+
+/** Uppercase last A-Z character of some typed text; '' when there is none. */
+function toCellLetter(text) {
+  const last = String(text ?? '').toUpperCase().slice(-1);
+  return last >= 'A' && last <= 'Z' ? last : '';
+}
+
+/** Drop the correct/wrong colouring from the cell an event came from. */
+function clearCellMark(node) {
+  const cell = typeof node.closest === 'function' ? node.closest('.cw-cell') : null;
+  if (!cell || !cell.classList) return;
+  cell.classList.remove('is-correct');
+  cell.classList.remove('is-wrong');
 }
 
 /* ------------------------------------------------------------------ *
  * Rendering
  * ------------------------------------------------------------------ */
 
-/**
- * Match the canvas backing store to its CSS size and the device pixel ratio so
- * cells stay square and crisp.
- */
-function resizeCanvas() {
-  const dpr = window.devicePixelRatio || 1;
-  const cssSize = canvas.clientWidth || canvas.clientHeight || 320;
-  const px = Math.max(1, Math.round(cssSize * dpr));
-
-  if (canvas.width !== px || canvas.height !== px) {
-    canvas.width = px;
-    canvas.height = px;
-  }
-  canvasPx = px;
-  cell = px / Math.max(state.width, 1);
-  draw();
+/** Paint the grid and both clue lists from the current state. */
+function render() {
+  gridEl.innerHTML = renderGrid(puzzle, letters, marks);
+  acrossEl.innerHTML = renderClues(puzzle, Direction.ACROSS);
+  downEl.innerHTML = renderClues(puzzle, Direction.DOWN);
+  // innerHTML replaces every cell, so the caret goes back where it was.
+  if (isLetterCell(current.x, current.y)) focusCell(current.x, current.y);
 }
 
-/**
- * Fill one board cell, inset a little so cells read as separate tiles.
- *
- * @param {{x:number,y:number}} point cell coordinates
- * @param {string} color fill colour
- */
-function fillCell(point, color) {
-  const inset = Math.max(0.5, cell * 0.06);
-  const size = Math.max(1, cell - inset * 2);
-  const x = point.x * cell + inset;
-  const y = point.y * cell + inset;
-
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  if (typeof ctx.roundRect === 'function') {
-    ctx.roundRect(x, y, size, size, Math.min(size * 0.3, cell * 0.3));
-  } else {
-    ctx.rect(x, y, size, size);
-  }
-  ctx.fill();
-}
-
-/** Checkerboard tiles plus thin grid lines. */
-function drawGrid() {
-  ctx.fillStyle = PALETTE.board;
-  ctx.fillRect(0, 0, canvasPx, canvasPx);
-
-  ctx.fillStyle = PALETTE.checker;
-  for (let y = 0; y < state.height; y += 1) {
-    for (let x = 0; x < state.width; x += 1) {
-      if ((x + y) % 2 !== 0) continue;
-      ctx.fillRect(x * cell, y * cell, cell, cell);
-    }
-  }
-
-  ctx.strokeStyle = PALETTE.grid;
-  ctx.lineWidth = Math.max(1, cell * 0.03);
-  ctx.beginPath();
-  for (let i = 1; i < state.width; i += 1) {
-    ctx.moveTo(i * cell, 0);
-    ctx.lineTo(i * cell, canvasPx);
-  }
-  for (let i = 1; i < state.height; i += 1) {
-    ctx.moveTo(0, i * cell);
-    ctx.lineTo(canvasPx, i * cell);
-  }
-  ctx.stroke();
-}
-
-/** The food as a filled circle with a small highlight. */
-function drawFood() {
-  if (state.food === null) return;
-  const cx = (state.food.x + 0.5) * cell;
-  const cy = (state.food.y + 0.5) * cell;
-
-  ctx.fillStyle = PALETTE.food;
-  ctx.beginPath();
-  ctx.arc(cx, cy, cell * 0.36, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = PALETTE.foodShine;
-  ctx.beginPath();
-  ctx.arc(cx - cell * 0.12, cy - cell * 0.12, cell * 0.09, 0, Math.PI * 2);
-  ctx.fill();
-}
-
-/** Snake body first, then the head in a darker shade so it stands out. */
-function drawSnake() {
-  for (let i = state.snake.length - 1; i >= 1; i -= 1) {
-    fillCell(state.snake[i], PALETTE.snake);
-  }
-  if (state.snake.length > 0) {
-    fillCell(state.snake[0], PALETTE.head);
-  }
-}
-
-/** Repaint the whole board. */
-function draw() {
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  drawGrid();
-  drawFood();
-  drawSnake();
+/** Show a message in the status line. */
+function setStatus(message) {
+  statusEl.textContent = message;
 }
 
 /* ------------------------------------------------------------------ *
- * Tick loop
+ * Actions
  * ------------------------------------------------------------------ */
 
-/** Milliseconds per tick for the selected speed. */
-function tickInterval() {
-  const index = Number(speedEl.value);
-  return SPEEDS[index] ?? SPEEDS[DEFAULT_SPEED];
+/**
+ * Rebuild the puzzle from the word list. With a string argument, that text
+ * becomes the word list first (the debug hook uses this).
+ *
+ * @param {string} [text] optional replacement for the words textarea
+ * @returns {object} the new puzzle
+ */
+function generate(text) {
+  if (typeof text === 'string') wordsEl.value = text;
+
+  const entries = parseWordList(wordsEl.value);
+  puzzle = generateCrossword(entries, { maxSize: Number(sizeEl.value) });
+  letters = mapCells(() => '');
+  marks = mapCells(() => Mark.NONE);
+  current = { x: -1, y: -1 };
+  render();
+
+  if (entries.length < 2) {
+    setStatus(MSG.tooShort);
+    return puzzle;
+  }
+  let message = `Placed ${puzzle.placements.length} of ${entries.length} words`;
+  if (puzzle.unplaced.length > 0) {
+    message += ` — could not fit: ${puzzle.unplaced.join(', ')}`;
+  }
+  setStatus(message);
+  return puzzle;
 }
 
 /**
- * Drive the ticks with a time accumulator, so changing the speed selector takes
- * effect on the next tick without restarting the loop.
+ * Grade the letters and colour every cell.
  *
- * @param {number} timestamp high-resolution time from requestAnimationFrame
+ * @returns {{ marks: number[][], correct: number, wrong: number, empty: number, solved: boolean }}
  */
-function frame(timestamp) {
-  window.requestAnimationFrame(frame);
+function check() {
+  const result = checkLetters(puzzle, letters);
+  marks = result.marks;
+  render();
+  setStatus(
+    result.solved
+      ? MSG.solved
+      : `${result.correct} correct, ${result.wrong} wrong, ${result.empty} empty`,
+  );
+  return result;
+}
 
-  if (lastFrameMs === 0) lastFrameMs = timestamp;
-  // Clamp the delta so a backgrounded tab does not fast-forward the snake.
-  const delta = Math.min(timestamp - lastFrameMs, 1000);
-  lastFrameMs = timestamp;
+/** Fill in the whole solution. */
+function reveal() {
+  letters = mapCells((cell) => (typeof cell === 'string' ? cell : ''));
+  marks = mapCells(() => Mark.NONE);
+  render();
+  setStatus(MSG.revealed);
+}
 
-  if (!running || paused || state.status !== Status.PLAYING) {
-    accumulator = 0;
-    return;
-  }
+/** Empty every cell and drop the marks. */
+function clearAnswers() {
+  letters = mapCells(() => '');
+  marks = mapCells(() => Mark.NONE);
+  render();
+  setStatus(MSG.cleared);
+}
 
-  accumulator += delta;
-  const interval = tickInterval();
-  let guard = 0;
-  while (accumulator >= interval && running && state.status === Status.PLAYING) {
-    accumulator -= interval;
-    guard += 1;
-    tick();
-    if (guard > 200) accumulator = 0; // never spiral after a long stall
+/**
+ * Put one letter into a cell without touching the focus — the path tests and
+ * the console use to fill the grid programmatically.
+ */
+function setLetter(x, y, letter) {
+  if (!isLetterCell(x, y)) return;
+  letters[y][x] = toCellLetter(letter);
+  marks[y][x] = Mark.NONE;
+  const input = inputAt(x, y);
+  if (input) {
+    input.value = letters[y][x];
+    clearCellMark(input);
   }
 }
 
 /* ------------------------------------------------------------------ *
- * Event wiring
+ * Grid events (delegated: the cells are re-rendered by view.js)
  * ------------------------------------------------------------------ */
 
-/** True when the key press belongs to a form control, not to the game. */
-function isFormControl(target) {
-  if (!(target instanceof HTMLElement)) return false;
-  const tag = target.tagName;
-  return tag === 'BUTTON' || tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA'
-    || target.isContentEditable;
-}
+gridEl.addEventListener('input', (event) => {
+  const coords = coordsOf(event.target);
+  if (coords === null) return;
+  const letter = toCellLetter(event.target.value);
+  if (event.target.value !== letter) event.target.value = letter;
+  letters[coords.y][coords.x] = letter;
+  marks[coords.y][coords.x] = Mark.NONE;
+  clearCellMark(event.target);
+  focusCell(coords.x, coords.y);
+  moveFocus(1);
+});
 
-window.addEventListener('keydown', (event) => {
-  if (event.metaKey || event.ctrlKey || event.altKey) return;
+gridEl.addEventListener('keydown', (event) => {
+  const coords = coordsOf(event.target);
+  if (coords === null) return;
+  current = { x: coords.x, y: coords.y };
 
-  const key = event.key.toLowerCase();
-  const onControl = isFormControl(event.target);
-
-  if (key === ' ' || key === 'spacebar') {
-    event.preventDefault(); // never scroll the page with the game key
-    if (onControl) return; // let the focused button/select handle it
-    if (state.status === Status.PLAYING && running) togglePause();
-    else startGame();
+  if (event.key === 'Backspace') {
+    // A filled cell keeps its own delete; an empty one steps back instead.
+    if (letters[coords.y][coords.x] === '') moveFocus(-1);
     return;
   }
 
-  if (key === 'enter') {
-    if (onControl) return;
-    event.preventDefault();
-    if (state.status !== Status.PLAYING || !running) startGame();
-    return;
-  }
-
-  const dir = KEY_TO_DIRECTION.get(key);
-  if (dir === undefined) return;
-
+  const step = ARROW_STEPS.get(event.key);
+  if (step === undefined) return;
   event.preventDefault(); // arrow keys must not scroll the page
-  if (onControl) return;
-  turn(dir);
+  const next = cellOffset(step.dx, step.dy, coords.x, coords.y);
+  if (next) focusCell(next.x, next.y);
 });
 
-startEl.addEventListener('click', () => {
-  startGame();
-  startEl.blur(); // so Space afterwards pauses, not re-clicks
-});
-
-speedEl.addEventListener('change', () => {
-  // The loop reads the selector on every tick, so nothing else is needed.
-  accumulator = 0;
-});
-
-for (const padEl of padEls) {
-  padEl.addEventListener('click', () => {
-    turn(Number(padEl.dataset.dir));
-    padEl.blur(); // keep the keyboard free for the game
-  });
-}
-
-// Freeze the snake when the tab is hidden so nobody dies off-screen.
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden && running && state.status === Status.PLAYING) {
-    paused = true;
-    accumulator = 0;
-    refreshStatus();
+gridEl.addEventListener('click', (event) => {
+  const coords = coordsOf(event.target);
+  if (coords === null) return;
+  if (current.x === coords.x && current.y === coords.y) {
+    // Clicking the already-selected cell again flips Across / Down.
+    direction = direction === Direction.ACROSS ? Direction.DOWN : Direction.ACROSS;
+  } else {
+    focusCell(coords.x, coords.y);
   }
 });
 
-if (typeof ResizeObserver === 'function') {
-  new ResizeObserver(resizeCanvas).observe(canvas);
-} else {
-  window.addEventListener('resize', resizeCanvas);
-}
-window.addEventListener('resize', resizeCanvas);
+/* ------------------------------------------------------------------ *
+ * Buttons
+ * ------------------------------------------------------------------ */
+
+generateEl.addEventListener('click', () => generate());
+checkEl.addEventListener('click', () => check());
+revealEl.addEventListener('click', () => reveal());
+clearEl.addEventListener('click', () => clearAnswers());
 
 /* ------------------------------------------------------------------ *
  * Boot
  * ------------------------------------------------------------------ */
 
 /**
- * Debug and test hook. `window.snake` lets the devtools console (and
- * tests/page.test.js) read the live state and drive the game without clicking
- * through the DOM. `state` is the current state object; snake.js never mutates
- * a state in place, so reading it is safe.
+ * Debug and test hook. `window.crossword` lets the devtools console (and
+ * tests/page.test.js) read the live puzzle, letters, marks and direction, and
+ * drive the page without clicking through the DOM. `generate(text)` replaces
+ * the word list first; `check()` returns the checkLetters result.
  */
-window.snake = Object.freeze({
-  get state() {
-    return state;
+window.crossword = Object.freeze({
+  get puzzle() {
+    return puzzle;
   },
-  get running() {
-    return running;
+  get letters() {
+    return letters;
   },
-  get paused() {
-    return paused;
+  get marks() {
+    return marks;
   },
-  get best() {
-    return best;
+  get direction() {
+    return direction;
   },
-  speeds: SPEEDS,
-  bestKey: BEST_KEY,
+  generate,
+  check,
+  reveal,
+  clear: clearAnswers,
+  setLetter,
   Direction,
-  Status,
-  start: startGame,
-  turn,
-  togglePause,
+  Mark,
 });
 
-speedEl.value = String(DEFAULT_SPEED);
-bestEl.textContent = String(best);
-resizeCanvas();
-refreshHud();
-window.requestAnimationFrame(frame);
+generate();

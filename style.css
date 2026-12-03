@@ -1,4 +1,4 @@
-/* Snake — layout and board styling. */
+/* Crossword Generator — layout, grid and clue styling. */
 
 :root {
   --bg: #05090d;
@@ -10,7 +10,15 @@
   --accent-dark: #15803d;
   --danger: #ef4444;
   --focus: #7dd3fc;
-  --board-max: 480px;
+  --cell: #dbe7f1;
+  --cell-ink: #0b1220;
+  --block: #05090d;
+  --correct-bg: #86efac;
+  --correct-ink: #052e16;
+  --wrong-bg: #fca5a5;
+  --wrong-ink: #450a0a;
+  --page-max: 1040px;
+  --grid-max: 560px;
 }
 
 * {
@@ -34,14 +42,14 @@ body {
   -webkit-text-size-adjust: 100%;
 }
 
-.game {
+.page {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: clamp(10px, 2vw, 18px);
   width: 100%;
   min-width: 0;
-  max-width: var(--board-max);
+  max-width: var(--page-max);
 }
 
 .title {
@@ -53,103 +61,81 @@ body {
   color: var(--accent);
 }
 
-/* ---------------- score row ---------------- */
+/* ---------------- word list and controls ---------------- */
 
-.hud {
+.editor {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 10px;
   width: 100%;
-  margin: 0;
+  min-width: 0;
 }
 
-.stat {
+.field {
   display: flex;
-  flex: 1 1 8.5rem;
   flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  margin: 0;
-  padding: 6px 10px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  gap: 4px;
+  min-width: 0;
 }
 
-.stat-label {
+.field-label {
   font-size: 0.7rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
 }
 
-.stat-value {
-  font-variant-numeric: tabular-nums;
-  font-size: clamp(1.1rem, 5vw, 1.5rem);
-  font-weight: 700;
+.field-words {
+  flex: 4 1 260px;
 }
 
-/* ---------------- board ---------------- */
-
-.board-wrap {
-  position: relative;
+#words {
   width: 100%;
-}
-
-#board {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  aspect-ratio: 1 / 1;
+  min-height: 10rem;
+  padding: 10px 12px;
   background: var(--panel);
+  color: var(--text);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  touch-action: none;
+  border-radius: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85rem;
+  line-height: 1.5;
+  resize: vertical;
 }
 
-.overlay {
-  position: absolute;
-  inset: 0;
+#words:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.editor-side {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0;
-  padding: 12px;
-  border-radius: 12px;
-  background: rgba(5, 9, 13, 0.72);
-  font-size: clamp(0.95rem, 4vw, 1.25rem);
-  font-weight: 600;
-  text-align: center;
-  overflow-wrap: anywhere;
-  pointer-events: none;
+  flex: 1 1 150px;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
 }
 
-.overlay[data-status="over"] {
-  color: #fecaca;
+#size {
+  padding: 6px 8px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
 }
-
-.overlay[data-status="won"] {
-  color: #bbf7d0;
-}
-
-.overlay.is-hidden {
-  display: none;
-}
-
-/* ---------------- controls ---------------- */
 
 .controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  width: 100%;
+  gap: 8px;
 }
 
 .btn {
-  padding: 10px 18px;
+  flex: 1 1 auto;
+  padding: 10px 14px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--panel);
@@ -157,6 +143,7 @@ body {
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 .btn:hover {
@@ -173,88 +160,149 @@ body {
   color: #04170c;
 }
 
-.speed {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-}
+/* ---------------- status line ---------------- */
 
-.speed-label {
-  font-size: 0.7rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+.status {
+  margin: 0;
+  min-height: 1.4em;
+  max-width: 100%;
+  text-align: center;
+  font-weight: 600;
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
-#speed {
-  padding: 6px 8px;
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  font: inherit;
+.is-hidden {
+  display: none;
 }
 
-/* ---------------- d-pad ---------------- */
+/* ---------------- grid + clues layout ---------------- */
 
-.dpad {
+.layout {
   display: grid;
-  grid-template-columns: repeat(3, minmax(56px, 1fr));
-  grid-template-areas:
-    ". up ."
-    "left down right";
-  gap: 8px;
-  width: min(100%, 232px);
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  justify-items: center;
+  gap: clamp(12px, 3vw, 24px);
+  width: 100%;
+  min-width: 0;
 }
 
-.pad {
+.grid-wrap {
   display: flex;
-  align-items: center;
   justify-content: center;
-  min-height: 52px;
-  padding: 0;
+  width: 100%;
+  min-width: 0;
+}
+
+.cw-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 1), 1fr);
+  grid-template-rows: repeat(var(--rows, 1), 1fr);
+  gap: 2px;
+  width: 100%;
+  max-width: min(100%, var(--grid-max));
+  padding: 6px;
   background: var(--panel);
-  color: var(--text);
   border: 1px solid var(--line);
   border-radius: 12px;
-  font-size: 1.1rem;
-  cursor: pointer;
-  touch-action: manipulation;
+}
+
+.cw-cell {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  background: var(--cell);
+  border-radius: 2px;
+}
+
+/* Unused squares stay dark, so the pattern of the puzzle reads clearly. */
+.cw-block {
+  background: var(--block);
+}
+
+.cw-num {
+  position: absolute;
+  top: 1px;
+  left: 2px;
+  font-size: clamp(6px, 1.8vw, 10px);
+  line-height: 1.1;
+  color: #42576b;
+  pointer-events: none;
   user-select: none;
 }
 
-.pad:hover {
-  border-color: var(--accent);
+.cw-input {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 2px;
+  color: var(--cell-ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: clamp(0.7rem, 3.4vw, 1.15rem);
+  text-align: center;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* ---------------- check marks ---------------- */
+
+.cw-cell.is-correct {
+  background: var(--correct-bg);
+}
+
+.cw-cell.is-correct .cw-input {
+  color: var(--correct-ink);
+}
+
+.cw-cell.is-wrong {
+  background: var(--wrong-bg);
+}
+
+.cw-cell.is-wrong .cw-input {
+  color: var(--wrong-ink);
+}
+
+/* ---------------- clues ---------------- */
+
+.clues {
+  width: 100%;
+  min-width: 0;
+}
+
+.clues-heading {
+  margin: 10px 0 4px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
   color: var(--accent);
 }
 
-.pad:active {
-  background: var(--accent-dark);
-  color: #04170c;
+.clue-list {
+  margin: 0;
+  padding-left: 26px;
+  font-size: 0.88rem;
 }
 
-.pad[data-dir="0"] {
-  grid-area: up;
+.clue-list li {
+  margin: 4px 0;
+  overflow-wrap: anywhere;
 }
 
-.pad[data-dir="3"] {
-  grid-area: left;
+.cw-len {
+  color: var(--muted);
+  font-size: 0.8em;
 }
 
-.pad[data-dir="2"] {
-  grid-area: down;
-}
-
-.pad[data-dir="1"] {
-  grid-area: right;
-}
+/* ---------------- hint ---------------- */
 
 .hint {
   margin: 0;
+  max-width: 60ch;
   color: var(--muted);
   font-size: 0.78rem;
   text-align: center;
@@ -263,30 +311,56 @@ body {
 
 /* ---------------- focus visibility ---------------- */
 
-:where(button, select, a, [tabindex]):focus-visible {
+:where(button, select, a, textarea, [tabindex]):focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
-#board:focus-visible {
+.cw-input:focus-visible {
   outline: 3px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 
-/* ---------------- small screens ---------------- */
+/* ---------------- wide screens: clues beside the grid ---------------- */
 
-@media (max-width: 360px) {
-  .dpad {
-    grid-template-columns: repeat(3, minmax(48px, 1fr));
-    gap: 6px;
+@media (min-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 2fr) minmax(240px, 1fr);
+    justify-items: stretch;
   }
 
-  .pad {
-    min-height: 46px;
+  .cw-grid {
+    max-width: min(100%, var(--grid-max));
+    margin-inline: auto;
+  }
+}
+
+/* ---------------- narrow screens (320 px and up) ---------------- */
+
+@media (max-width: 360px) {
+  body {
+    padding: 8px;
+  }
+
+  .editor {
+    gap: 8px;
   }
 
   .controls {
-    gap: 8px;
+    gap: 6px;
+  }
+
+  .btn {
+    padding: 9px 10px;
+  }
+
+  .cw-grid {
+    gap: 1px;
+    padding: 4px;
+  }
+
+  .clue-list {
+    padding-left: 20px;
   }
 }
 

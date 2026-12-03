@@ -20,13 +20,14 @@ test('the page and its modules are served over HTTP with usable types', async (t
   const page = await fetch(`${base}/`);
   assert.equal(page.status, 200);
   assert.match(page.headers.get('content-type'), /^text\/html/);
-  assert.match(await page.text(), /<canvas[^>]+id="board"/);
+  assert.match(await page.text(), /id="grid"/);
 
   // a wrong MIME type makes the browser refuse to import an ES module
   for (const [path, type] of [
     ['/index.html', /^text\/html/],
     ['/main.js', /^text\/javascript/],
-    ['/snake.js', /^text\/javascript/],
+    ['/crossword.js', /^text\/javascript/],
+    ['/view.js', /^text\/javascript/],
     ['/style.css', /^text\/css/],
   ]) {
     const response = await fetch(`${base}${path}`);
