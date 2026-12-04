@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Snake — Holographic Glass mockup</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <!-- Deep navy aurora: slow-moving blurred radial gradients behind the glass. -->
+    <div class="aurora" aria-hidden="true">
+      <span class="blob blob-a"></span>
+      <span class="blob blob-b"></span>
+      <span class="blob blob-c"></span>
+    </div>
+
+    <main class="game">
+      <h1 class="title">Snake</h1>
+
+      <section class="hud" aria-label="Score board">
+        <p class="stat">
+          <span class="stat-label">Score</span>
+          <span class="stat-value" id="score">12</span>
+        </p>
+        <p class="stat">
+          <span class="stat-label">Board</span>
+          <span class="stat-value" id="fill">4%</span>
+        </p>
+        <p class="stat">
+          <span class="stat-label">Best</span>
+          <span class="stat-value" id="best">48</span>
+        </p>
+        <p class="stat">
+          <span class="stat-label">Name</span>
+          <span class="stat-value" id="name">Viper</span>
+        </p>
+      </section>
+
+      <div class="board-wrap">
+        <svg
+          id="board"
+          viewBox="0 0 20 20"
+          role="img"
+          aria-label="Snake board, 20 by 20 cells"
+          preserveAspectRatio="xMidYMid meet"
+        >
+          <defs>
+            <linearGradient id="holo-snake" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#67e8f9" />
+              <stop offset="50%" stop-color="#a78bfa" />
+              <stop offset="100%" stop-color="#f0abfc" />
+            </linearGradient>
+            <linearGradient id="holo-head" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#a5f3fc" />
+              <stop offset="100%" stop-color="#c4b5fd" />
+            </linearGradient>
+            <radialGradient id="holo-food" cx="50%" cy="45%" r="60%">
+              <stop offset="0%" stop-color="#fde68a" />
+              <stop offset="100%" stop-color="#f472b6" />
+            </radialGradient>
+            <radialGradient id="board-sheen" cx="28%" cy="18%" r="90%">
+              <stop offset="0%" stop-color="rgba(255,255,255,0.10)" />
+              <stop offset="55%" stop-color="rgba(255,255,255,0.02)" />
+              <stop offset="100%" stop-color="rgba(255,255,255,0)" />
+            </radialGradient>
+          </defs>
+
+          <!-- board glass + faint grid -->
+          <rect class="board-face" x="0" y="0" width="20" height="20" rx="1.1" />
+          <path
+            class="board-grid"
+            d="M1 0V20M2 0V20M3 0V20M4 0V20M5 0V20M6 0V20M7 0V20M8 0V20M9 0V20M10 0V20M11 0V20M12 0V20M13 0V20M14 0V20M15 0V20M16 0V20M17 0V20M18 0V20M19 0V20M0 1H20M0 2H20M0 3H20M0 4H20M0 5H20M0 6H20M0 7H20M0 8H20M0 9H20M0 10H20M0 11H20M0 12H20M0 13H20M0 14H20M0 15H20M0 16H20M0 17H20M0 18H20M0 19H20"
+          />
+          <rect class="board-sheen" x="0" y="0" width="20" height="20" rx="1.1" />
+
+          <!-- food -->
+          <circle class="food" cx="15.5" cy="6.5" r="0.52" />
+
+          <!-- snake body (head first) -->
+          <g class="snake">
+            <rect class="seg" x="11.1" y="8.1" width="0.8" height="0.8" rx="0.24" />
+            <rect class="seg" x="10.1" y="8.1" width="0.8" height="0.8" rx="0.24" />
+            <rect class="seg" x="9.1" y="8.1" width="0.8" height="0.8" rx="0.24" />
+            <rect class="seg" x="9.1" y="9.1" width="0.8" height="0.8" rx="0.24" />
+            <rect class="seg" x="9.1" y="10.1" width="0.8" height="0.8" rx="0.24" />
+            <rect class="seg" x="8.1" y="10.1" width="0.8" height="0.8" rx="0.24" />
+            <rect class="seg" x="7.1" y="10.1" width="0.8" height="0.8" rx="0.24" />
+            <!-- head -->
+            <rect class="head" x="12.02" y="8.02" width="0.96" height="0.96" rx="0.32" />
+            <circle class="eye" cx="12.62" cy="8.34" r="0.1" />
+            <circle class="eye" cx="12.62" cy="8.66" r="0.1" />
+          </g>
+        </svg>
+
+        <p class="overlay" id="status" role="status" aria-live="polite" data-status="paused">
+          Paused
+        </p>
+      </div>
+
+      <section class="controls" aria-label="Game controls">
+        <button type="button" id="start" class="btn btn-primary">Start</button>
+
+        <label class="speed">
+          <span class="speed-label">Speed</span>
+          <select id="speed">
+            <option value="0">Slow</option>
+            <option value="1" selected>Normal</option>
+            <option value="2">Fast</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="skin" aria-label="Snake look">
+        <label class="skin-field">
+          <span class="skin-label">Colour</span>
+          <input type="color" id="snake-color" value="#a78bfa" />
+        </label>
+
+        <label class="skin-field">
+          <span class="skin-label">Name</span>
+          <input
+            type="text"
+            id="snake-name"
+            maxlength="16"
+            placeholder="Snake"
+            autocomplete="off"
+            spellcheck="false"
+            value="Viper"
+          />
+        </label>
+      </section>
+
+      <section class="dpad" aria-label="Direction pad">
+        <button type="button" class="pad" data-dir="0" aria-label="Up">&#9650;</button>
+        <button type="button" class="pad" data-dir="3" aria-label="Left">&#9664;</button>
+        <button type="button" class="pad" data-dir="2" aria-label="Down">&#9660;</button>
+        <button type="button" class="pad" data-dir="1" aria-label="Right">&#9654;</button>
+      </section>
+
+      <p class="hint">
+        Arrows / WASD to steer &middot; Space to pause &middot; Space or Enter to start
+        again
+      </p>
+    </main>
+  </body>
+</html>
