@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Snake // Mission HUD — Mockup C</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main class="game">
+      <h1 class="title">Snake</h1>
+
+      <section class="hud" aria-label="Score board">
+        <p class="stat">
+          <span class="stat-label">Score</span>
+          <span class="stat-value" id="score">0012</span>
+        </p>
+        <p class="stat">
+          <span class="stat-label">Board</span>
+          <span class="stat-value" id="fill">04%</span>
+        </p>
+        <p class="stat">
+          <span class="stat-label">Best</span>
+          <span class="stat-value" id="best">0048</span>
+        </p>
+        <p class="stat">
+          <span class="stat-label">Name</span>
+          <span class="stat-value" id="name">Viper</span>
+        </p>
+      </section>
+
+      <div class="board-wrap">
+        <!-- Static 20x20 board: 8-segment snake (bright head) + one food cell
+             with a targeting crosshair. No game logic, no canvas. -->
+        <svg
+          id="board"
+          class="board"
+          viewBox="0 0 20 20"
+          role="img"
+          aria-label="Snake board, 20 by 20 cells. Static telemetry snapshot."
+          preserveAspectRatio="xMidYMid meet"
+        >
+          <!-- faint cell grid -->
+          <path
+            class="grid"
+            d="M1 0V20M2 0V20M3 0V20M4 0V20M5 0V20M6 0V20M7 0V20M8 0V20M9 0V20M10 0V20M11 0V20M12 0V20M13 0V20M14 0V20M15 0V20M16 0V20M17 0V20M18 0V20M19 0V20M0 1H20M0 2H20M0 3H20M0 4H20M0 5H20M0 6H20M0 7H20M0 8H20M0 9H20M0 10H20M0 11H20M0 12H20M0 13H20M0 14H20M0 15H20M0 16H20M0 17H20M0 18H20M0 19H20"
+          />
+
+          <!-- corner-bracket frame marks -->
+          <path
+            class="bracket"
+            d="M0.6 3V0.6H3M17 0.6H19.4V3M19.4 17V19.4H17M3 19.4H0.6V17"
+          />
+
+          <!-- snake body (segments 2-8) -->
+          <g class="snake">
+            <rect x="6" y="4" width="1" height="1" />
+            <rect x="7" y="4" width="1" height="1" />
+            <rect x="7" y="5" width="1" height="1" />
+            <rect x="7" y="6" width="1" height="1" />
+            <rect x="6" y="6" width="1" height="1" />
+            <rect x="5" y="6" width="1" height="1" />
+            <rect x="4" y="6" width="1" height="1" />
+          </g>
+
+          <!-- snake head (segment 1, visibly brighter with a facing chevron) -->
+          <g class="head">
+            <rect x="5" y="4" width="1" height="1" />
+            <path class="eye" d="M5.3 4.35L5.75 4.6L5.3 4.85" />
+          </g>
+
+          <!-- food cell with thin targeting crosshair -->
+          <g class="food">
+            <rect class="food-cell" x="14" y="13" width="1" height="1" />
+            <circle class="food-ring" cx="14.5" cy="13.5" r="0.62" />
+            <path
+              class="crosshair"
+              d="M14.5 12.1V12.7M14.5 14.3V14.9M13.1 13.5H13.7M15.3 13.5H15.9"
+            />
+            <path class="reticle" d="M13.4 12.4H13.9M13.4 12.4V12.9M15.6 12.4H15.1M15.6 12.4V12.9M13.4 14.6H13.9M13.4 14.6V14.1M15.6 14.6H15.1M15.6 14.6V14.1" />
+          </g>
+        </svg>
+
+        <p class="overlay" id="status" role="status" aria-live="polite" data-status="paused">
+          Paused
+        </p>
+      </div>
+
+      <section class="controls" aria-label="Game controls">
+        <button type="button" id="start" class="btn btn-primary">Start</button>
+
+        <label class="speed">
+          <span class="speed-label">Speed</span>
+          <select id="speed">
+            <option value="0">Slow</option>
+            <option value="1" selected>Normal</option>
+            <option value="2">Fast</option>
+          </select>
+        </label>
+      </section>
+
+      <section class="skin" aria-label="Snake look">
+        <label class="skin-field">
+          <span class="skin-label">Colour</span>
+          <input type="color" id="snake-color" value="#00e5ff" />
+        </label>
+
+        <label class="skin-field">
+          <span class="skin-label">Name</span>
+          <input
+            type="text"
+            id="snake-name"
+            maxlength="16"
+            value="Viper"
+            placeholder="Snake"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </label>
+      </section>
+
+      <section class="dpad" aria-label="Direction pad">
+        <button type="button" class="pad" data-dir="0" aria-label="Up">&#9650;</button>
+        <button type="button" class="pad" data-dir="3" aria-label="Left">&#9664;</button>
+        <button type="button" class="pad" data-dir="2" aria-label="Down">&#9660;</button>
+        <button type="button" class="pad" data-dir="1" aria-label="Right">&#9654;</button>
+      </section>
+
+      <p class="hint">
+        Arrows / WASD to steer &middot; Space to pause &middot; Space or Enter to start
+        again
+      </p>
+    </main>
+  </body>
+</html>
