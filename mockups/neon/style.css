@@ -1,0 +1,640 @@
+/* ============================================================================
+   Mockup A — Neon Synthwave / Cyberpunk  (Snake page, static design)
+
+   Same class names and ids as the real index.html, so this CSS can be ported
+   back onto the real page. Self-contained: no web fonts, images, scripts, or
+   external URLs. The grid "floor" and every glow are pure CSS gradients/shadows.
+
+   Palette
+   -------
+   bg deep     #0a0514   (near-black purple)
+   bg mid      #150a2e   (purple haze)
+   panel       #1b0e38   (violet panel fill)
+   panel edge  #3a1d6e   (panel border)
+   neon pink   #ff2d95   (snake, title, primary)
+   neon pink 2 #ff7ad1   (pink highlight)
+   neon cyan   #22e6ff   (food, focus, grid accent)
+   neon violet #9d4edd   (grid glow)
+   text        #f3e9ff
+   muted       #b79cd6
+   grid line   rgba(34,230,255,.35) / rgba(255,45,149,.35)
+
+   Font stack (geometric / monospace system fonts, no web fonts)
+   -------------------------------------------------------------
+   "Bahnschrift", "DIN Alternate", "Segoe UI", "Futura", "Avenir Next",
+   ui-monospace, "SF Mono", "Cascadia Mono", "Consolas", monospace
+   ========================================================================== */
+
+:root {
+  --bg: #0a0514;
+  --bg-mid: #150a2e;
+  --panel: #1b0e38;
+  --panel-edge: #3a1d6e;
+  --pink: #ff2d95;
+  --pink-hi: #ff7ad1;
+  --cyan: #22e6ff;
+  --violet: #9d4edd;
+  --text: #f3e9ff;
+  --muted: #b79cd6;
+  --focus: #22e6ff;
+  --board-max: 480px;
+
+  --font: "Bahnschrift", "DIN Alternate", "Segoe UI", "Futura", "Avenir Next",
+    ui-monospace, "SF Mono", "Cascadia Mono", "Consolas", monospace;
+
+  /* neon glow recipes */
+  --glow-pink: 0 0 4px rgba(255, 45, 149, 0.9), 0 0 12px rgba(255, 45, 149, 0.6),
+    0 0 26px rgba(255, 45, 149, 0.35);
+  --glow-cyan: 0 0 4px rgba(34, 230, 255, 0.9), 0 0 12px rgba(34, 230, 255, 0.55),
+    0 0 26px rgba(34, 230, 255, 0.3);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding: clamp(10px, 3vw, 32px);
+  background:
+    radial-gradient(120% 90% at 50% -10%, #2a0f4d 0%, rgba(42, 15, 77, 0) 55%),
+    radial-gradient(140% 120% at 50% 0%, var(--bg-mid) 0%, var(--bg) 62%);
+  color: var(--text);
+  font-family: var(--font);
+  line-height: 1.4;
+  -webkit-text-size-adjust: 100%;
+  overflow-x: hidden;
+}
+
+/* ----------------------------------------------------------------------------
+   Perspective grid "floor" — pure CSS, sits behind the game, no images.
+   Two crossing gradient families on a rotated plane, scrolled for motion.
+--------------------------------------------------------------------------- */
+.grid-floor {
+  position: fixed;
+  left: 50%;
+  bottom: -6vh;
+  width: 220vw;
+  height: 70vh;
+  transform: translateX(-50%) perspective(45vh) rotateX(64deg);
+  transform-origin: bottom center;
+  background-image:
+    repeating-linear-gradient(
+      to right,
+      rgba(34, 230, 255, 0.45) 0 1px,
+      transparent 1px 46px
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      rgba(255, 45, 149, 0.45) 0 1px,
+      transparent 1px 46px
+    );
+  background-size: 46px 100%, 100% 46px;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.55) 42%, transparent 92%);
+  mask-image: linear-gradient(to top, #000 0%, rgba(0, 0, 0, 0.55) 42%, transparent 92%);
+  opacity: 0.55;
+  z-index: 0;
+  pointer-events: none;
+  animation: grid-scroll 2.4s linear infinite;
+}
+
+/* soft horizon glow above the floor */
+.grid-floor::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -2px;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--pink) 30%, var(--cyan) 70%, transparent);
+  box-shadow: var(--glow-pink);
+}
+
+@keyframes grid-scroll {
+  from {
+    background-position: 0 0, 0 0;
+  }
+  to {
+    background-position: 0 0, 0 46px;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   Column
+--------------------------------------------------------------------------- */
+.game {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(12px, 2.4vw, 20px);
+  width: 100%;
+  min-width: 0;
+  max-width: var(--board-max);
+}
+
+.title {
+  margin: 0;
+  font-size: clamp(2rem, 11vw, 3.2rem);
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  text-indent: 0.22em; /* balance the trailing letter-spacing */
+  color: #fff;
+  text-shadow:
+    0 0 2px #fff,
+    0 0 8px var(--pink),
+    0 0 18px var(--pink),
+    0 0 34px rgba(255, 45, 149, 0.7),
+    0 0 60px rgba(157, 78, 221, 0.55);
+  animation: title-flicker 4.5s ease-in-out infinite;
+}
+
+@keyframes title-flicker {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  47% {
+    opacity: 1;
+  }
+  48% {
+    opacity: 0.72;
+  }
+  49% {
+    opacity: 1;
+  }
+  92% {
+    opacity: 0.85;
+  }
+  93% {
+    opacity: 1;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   HUD
+--------------------------------------------------------------------------- */
+.hud {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+}
+
+.stat {
+  display: flex;
+  flex: 1 1 8.5rem;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 8px 10px;
+  background:
+    linear-gradient(180deg, rgba(157, 78, 221, 0.16), rgba(34, 230, 255, 0.06)),
+    var(--panel);
+  border: 1px solid var(--panel-edge);
+  border-radius: 12px;
+  box-shadow: inset 0 0 12px rgba(157, 78, 221, 0.28), 0 0 10px rgba(34, 230, 255, 0.12);
+}
+
+.stat-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  text-shadow: 0 0 8px rgba(34, 230, 255, 0.7);
+}
+
+.stat-value {
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(1.2rem, 5.5vw, 1.7rem);
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 0 6px var(--pink), 0 0 16px rgba(255, 45, 149, 0.6);
+}
+
+/* A player name must never widen the HUD: cut it with an ellipsis. */
+#name {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ----------------------------------------------------------------------------
+   Board
+--------------------------------------------------------------------------- */
+.board-wrap {
+  position: relative;
+  width: 100%;
+}
+
+#board {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 1 / 1;
+  background:
+    radial-gradient(120% 120% at 50% 0%, rgba(157, 78, 221, 0.22), rgba(11, 6, 26, 0) 60%),
+    linear-gradient(180deg, #0d0620, #070312);
+  border: 2px solid var(--pink);
+  border-radius: 14px;
+  box-shadow:
+    0 0 6px var(--pink),
+    0 0 18px rgba(255, 45, 149, 0.7),
+    0 0 42px rgba(34, 230, 255, 0.35),
+    inset 0 0 22px rgba(34, 230, 255, 0.16);
+  animation: board-pulse 3.6s ease-in-out infinite;
+}
+
+@keyframes board-pulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 6px var(--pink),
+      0 0 18px rgba(255, 45, 149, 0.7),
+      0 0 42px rgba(34, 230, 255, 0.35),
+      inset 0 0 22px rgba(34, 230, 255, 0.16);
+  }
+  50% {
+    box-shadow:
+      0 0 8px var(--pink),
+      0 0 26px rgba(255, 45, 149, 0.85),
+      0 0 60px rgba(34, 230, 255, 0.5),
+      inset 0 0 30px rgba(34, 230, 255, 0.24);
+  }
+}
+
+/* the static board art lives in the inline SVG */
+.board-grid path {
+  fill: none;
+  stroke: rgba(157, 78, 221, 0.28);
+  stroke-width: 0.02;
+}
+
+.snake .seg {
+  fill: var(--pink);
+  stroke: var(--pink-hi);
+  stroke-width: 0.04;
+}
+
+.snake .head {
+  fill: var(--pink-hi);
+  stroke: #fff;
+  stroke-width: 0.05;
+  filter: drop-shadow(0 0 0.18px var(--pink)) drop-shadow(0 0 0.5px rgba(255, 45, 149, 0.9));
+}
+
+.snake .eye {
+  fill: #06010f;
+}
+
+.food rect {
+  filter: drop-shadow(0 0 0.6px var(--cyan)) drop-shadow(0 0 1.2px rgba(34, 230, 255, 0.85));
+  animation: food-throb 1.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes food-throb {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+/* Overlay (the paused / start banner) */
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(7, 3, 18, 0.7);
+  font-size: clamp(1.1rem, 5vw, 1.6rem);
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.overlay[data-status="paused"] {
+  color: var(--cyan);
+  text-shadow: 0 0 8px var(--cyan), 0 0 22px rgba(34, 230, 255, 0.7);
+  animation: overlay-pulse 2s ease-in-out infinite;
+}
+
+.overlay[data-status="over"] {
+  color: #ff5470;
+  text-shadow: 0 0 8px #ff2d55, 0 0 22px rgba(255, 45, 85, 0.7);
+}
+
+.overlay[data-status="won"] {
+  color: #a6ffcf;
+  text-shadow: 0 0 8px #22ff9e, 0 0 22px rgba(34, 255, 158, 0.7);
+}
+
+.overlay.is-hidden {
+  display: none;
+}
+
+@keyframes overlay-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.62;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   Controls
+--------------------------------------------------------------------------- */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.btn {
+  padding: 11px 22px;
+  border: 1px solid var(--panel-edge);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+
+.btn:hover {
+  border-color: var(--cyan);
+  color: #fff;
+  box-shadow: var(--glow-cyan);
+}
+
+.btn:active {
+  transform: translateY(1px) scale(0.99);
+}
+
+.btn-primary {
+  color: #fff;
+  background: linear-gradient(180deg, #ff47a8, #d61f78);
+  border-color: var(--pink-hi);
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.5);
+  box-shadow: var(--glow-pink);
+}
+
+.btn-primary:hover {
+  box-shadow:
+    0 0 6px var(--pink),
+    0 0 18px rgba(255, 45, 149, 0.9),
+    0 0 36px rgba(255, 45, 149, 0.5);
+}
+
+.speed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--panel-edge);
+  border-radius: 12px;
+  box-shadow: inset 0 0 12px rgba(34, 230, 255, 0.16);
+}
+
+.speed-label {
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  text-shadow: 0 0 8px rgba(34, 230, 255, 0.6);
+}
+
+#speed {
+  padding: 6px 8px;
+  background: #0b0620;
+  color: var(--text);
+  border: 1px solid var(--panel-edge);
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 600;
+}
+
+/* ----------------------------------------------------------------------------
+   Snake skin
+--------------------------------------------------------------------------- */
+.skin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.skin-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 1px solid var(--panel-edge);
+  border-radius: 12px;
+  box-shadow: inset 0 0 12px rgba(157, 78, 221, 0.22);
+}
+
+.skin-label {
+  flex: 0 0 auto;
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--pink-hi);
+  text-shadow: 0 0 8px rgba(255, 45, 149, 0.6);
+}
+
+#snake-color {
+  flex: 0 0 auto;
+  width: 2.6rem;
+  height: 2rem;
+  padding: 2px;
+  background: #0b0620;
+  border: 1px solid var(--panel-edge);
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+#snake-name {
+  min-width: 0;
+  width: 8.5rem;
+  max-width: 100%;
+  padding: 7px 9px;
+  background: #0b0620;
+  color: var(--text);
+  border: 1px solid var(--panel-edge);
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 600;
+}
+
+/* ----------------------------------------------------------------------------
+   d-pad
+--------------------------------------------------------------------------- */
+.dpad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(56px, 1fr));
+  grid-template-areas:
+    ". up ."
+    "left down right";
+  gap: 8px;
+  width: min(100%, 232px);
+}
+
+.pad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  padding: 0;
+  background: var(--panel);
+  color: var(--cyan);
+  border: 1px solid var(--panel-edge);
+  border-radius: 12px;
+  font-size: 1.2rem;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  box-shadow: inset 0 0 10px rgba(34, 230, 255, 0.14);
+  transition: box-shadow 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+.pad:hover {
+  border-color: var(--cyan);
+  color: #fff;
+  box-shadow: var(--glow-cyan);
+}
+
+.pad:active {
+  color: #06131a;
+  background: var(--cyan);
+}
+
+.pad[data-dir="0"] {
+  grid-area: up;
+}
+.pad[data-dir="3"] {
+  grid-area: left;
+}
+.pad[data-dir="2"] {
+  grid-area: down;
+}
+.pad[data-dir="1"] {
+  grid-area: right;
+}
+
+/* ----------------------------------------------------------------------------
+   Hint
+--------------------------------------------------------------------------- */
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* ----------------------------------------------------------------------------
+   Focus visibility — keep bright, visible outlines
+--------------------------------------------------------------------------- */
+:where(button, select, input, a, [tabindex]):focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+#board:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* ----------------------------------------------------------------------------
+   Small screens
+--------------------------------------------------------------------------- */
+@media (max-width: 360px) {
+  .dpad {
+    grid-template-columns: repeat(3, minmax(48px, 1fr));
+    gap: 6px;
+  }
+
+  .pad {
+    min-height: 46px;
+  }
+
+  .controls {
+    gap: 8px;
+  }
+
+  .skin {
+    gap: 8px;
+  }
+
+  .skin-field {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  #snake-name {
+    width: 7rem;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+   Reduced motion — stop every animation
+--------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .grid-floor,
+  .title,
+  #board,
+  .overlay[data-status="paused"],
+  .food rect {
+    animation: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}
